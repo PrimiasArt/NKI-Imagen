@@ -1,5 +1,5 @@
 import { initializeApp } from 'firebase/app';
-import { getAuth, signInWithPopup, GoogleAuthProvider, onAuthStateChanged, User, Auth } from 'firebase/auth';
+import { getAuth, signInWithPopup, signInWithRedirect, getRedirectResult, GoogleAuthProvider, onAuthStateChanged, User, Auth } from 'firebase/auth';
 import firebaseConfig from '../firebase-applet-config.json';
 
 // Safe Storage Wrapper to prevent iframe/sandboxed SecurityError
@@ -37,12 +37,17 @@ const safeStorage = {
 const app = initializeApp(firebaseConfig);
 export const auth: Auth = getAuth(app);
 
-const provider = new GoogleAuthProvider();
-// Request the drive.file scope which is least permissive but allows creating files
-provider.addScope('https://www.googleapis.com/auth/drive.file');
-provider.setCustomParameters({
-  prompt: 'consent select_account'
-});
+const createGoogleProvider = (fastReconnect: boolean = false): GoogleAuthProvider => {
+  const googleProvider = new GoogleAuthProvider();
+  // Request the drive.file scope which is least permissive but allows creating files
+  googleProvider.addScope('https://www.googleapis.com/auth/drive.file');
+  googleProvider.setCustomParameters({
+    prompt: fastReconnect ? 'select_account' : 'consent select_account'
+  });
+  return googleProvider;
+};
+
+const provider = createGoogleProvider(false);
 
 // Helper to accurately extract and localize Google Drive API errors
 export const parseDriveApiError = (status: number, responseText: string): Error => {
@@ -238,10 +243,10 @@ export const initAuth = (
   onAuthSuccess?: (user: any, token: string) => void,
   onAuthFailure?: () => void
 ) => {
-  // Check if we have stored GIS session
+  // Check if we have stored GIS / Firebase Drive session
   const storedToken = safeStorage.getItem('google_drive_access_token');
   const storedProfile = safeStorage.getItem('google_drive_user_profile');
-  if (storedToken && storedProfile) {
+  if (storedToken && storedProfile && isDriveTokenValid()) {
     try {
       const parsedUser = JSON.parse(storedProfile);
       cachedAccessToken = storedToken;
@@ -251,13 +256,42 @@ export const initAuth = (
     }
   }
 
+  // Capture OAuth credential if returning from signInWithRedirect fallback
+  getRedirectResult(auth)
+    .then((redirectResult) => {
+      if (redirectResult) {
+        const credential = GoogleAuthProvider.credentialFromResult(redirectResult);
+        if (credential?.accessToken) {
+          cachedAccessToken = credential.accessToken;
+          safeStorage.setItem('google_drive_access_token', cachedAccessToken);
+          safeStorage.setItem('drive_auto_connect', 'true');
+          safeStorage.setItem('google_drive_token_expires_at', String(Date.now() + 3500 * 1000));
+
+          const userObj = {
+            uid: redirectResult.user.uid,
+            displayName: redirectResult.user.displayName || 'Google Drive User',
+            email: redirectResult.user.email || '',
+            photoURL: redirectResult.user.photoURL || ''
+          };
+          safeStorage.setItem('google_drive_user_profile', JSON.stringify(userObj));
+          if (typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent('google_drive_connected', { detail: { user: redirectResult.user, accessToken: cachedAccessToken } }));
+          }
+          if (onAuthSuccess) onAuthSuccess(redirectResult.user, cachedAccessToken);
+        }
+      }
+    })
+    .catch((err) => {
+      console.warn('[GoogleAuth Redirect] Redirect result check note:', err);
+    });
+
   return onAuthStateChanged(auth, async (user: User | null) => {
     if (user) {
       if (cachedAccessToken) {
         if (onAuthSuccess) onAuthSuccess(user, cachedAccessToken);
       } else {
         const token = safeStorage.getItem('google_drive_access_token');
-        if (token) {
+        if (token && isDriveTokenValid()) {
           cachedAccessToken = token;
           if (onAuthSuccess) onAuthSuccess(user, token);
         } else {
@@ -266,7 +300,7 @@ export const initAuth = (
       }
     } else {
       // If we don't have a GIS cached session either
-      if (!cachedAccessToken && !safeStorage.getItem('google_drive_access_token')) {
+      if (!cachedAccessToken && !isDriveTokenValid()) {
         if (onAuthFailure) onAuthFailure();
       }
     }
@@ -293,21 +327,16 @@ export const setCustomGoogleClientId = (clientId: string) => {
   }
 };
 
-// Google Identity Services (GIS) Direct OAuth2 Token Client with configurable prompt
-export const requestGISToken = async (promptMode: string = ''): Promise<{ user: any; accessToken: string }> => {
-  const clientId = getEffectiveGoogleClientId();
-  const scope = 'https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/userinfo.profile https://www.googleapis.com/auth/userinfo.email';
-
-  // Ensure GIS script is loaded
-  await new Promise<void>((resolve, reject) => {
+const ensureGISScriptLoaded = (): Promise<void> => {
+  return new Promise<void>((resolve, reject) => {
     if (typeof window !== 'undefined' && (window as any).google?.accounts?.oauth2) {
       resolve();
       return;
     }
     const existing = document.getElementById('google-gsi-client');
     if (existing) {
-      existing.addEventListener('load', () => resolve());
-      existing.addEventListener('error', () => reject(new Error('Failed to load Google Identity Services SDK')));
+      existing.addEventListener('load', () => resolve(), { once: true });
+      existing.addEventListener('error', () => reject(new Error('Failed to load Google Identity Services SDK')), { once: true });
       return;
     }
     const script = document.createElement('script');
@@ -319,6 +348,18 @@ export const requestGISToken = async (promptMode: string = ''): Promise<{ user: 
     script.onerror = () => reject(new Error('Failed to load Google Identity Services SDK'));
     document.head.appendChild(script);
   });
+};
+
+// Google Identity Services (GIS) Direct OAuth2 Token Client with configurable prompt
+// IMPORTANT: Keeps requestAccessToken() synchronous when GIS SDK is already loaded so browser User Activation is preserved!
+export const requestGISToken = async (promptMode: string = ''): Promise<{ user: any; accessToken: string }> => {
+  const clientId = getEffectiveGoogleClientId();
+  const scope = 'https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/userinfo.profile https://www.googleapis.com/auth/userinfo.email';
+
+  // Only await if GIS SDK is not yet on window (avoids losing synchronous user gesture!)
+  if (typeof window === 'undefined' || !(window as any).google?.accounts?.oauth2) {
+    await ensureGISScriptLoaded();
+  }
 
   return new Promise((resolve, reject) => {
     try {
@@ -337,7 +378,17 @@ export const requestGISToken = async (promptMode: string = ''): Promise<{ user: 
               reject(mismatchErr);
               return;
             }
-            reject(new Error(`Google GIS Error: ${errDesc || errCode}`));
+            if (errCode === 'access_denied' || String(errDesc).includes('access_denied')) {
+              const deniedErr = new Error(
+                "Lỗi 403: access_denied - Tài khoản chưa được cấp quyền hoặc chưa nằm trong danh sách 'Test users' của OAuth Consent Screen trên Google Cloud Console."
+              );
+              (deniedErr as any).code = 'auth/access-denied';
+              reject(deniedErr);
+              return;
+            }
+            const gisErr = new Error(`Google GIS Error: ${errDesc || errCode}`);
+            (gisErr as any).code = `auth/${errCode}`;
+            reject(gisErr);
             return;
           }
           const accessToken = tokenResponse.access_token;
@@ -383,8 +434,24 @@ export const requestGISToken = async (promptMode: string = ''): Promise<{ user: 
           resolve({ user: userObj, accessToken });
         },
         error_callback: (err: any) => {
+          const errType = String(err?.type || '');
           const errStr = String(err?.message || err?.type || err);
-          if (errStr.includes('origin_mismatch') || err?.type === 'origin_mismatch') {
+
+          if (errType === 'popup_closed' || errStr.includes('popup_closed')) {
+            const closedErr = new Error('Cửa sổ đăng nhập Google đã được đóng.');
+            (closedErr as any).code = 'auth/popup-closed-by-user';
+            reject(closedErr);
+            return;
+          }
+
+          if (errType === 'popup_failed_to_open' || errStr.includes('popup_failed_to_open') || errStr.includes('popup-blocked')) {
+            const blockedErr = new Error('Trình duyệt đã chặn cửa sổ bật lên (Popup) khi mở đăng nhập Google Drive.');
+            (blockedErr as any).code = 'auth/popup-blocked';
+            reject(blockedErr);
+            return;
+          }
+
+          if (errStr.includes('origin_mismatch') || errType === 'origin_mismatch') {
             const origin = typeof window !== 'undefined' ? window.location.origin : '';
             const mismatchErr = new Error(`Lỗi 400: origin_mismatch - Domain "${origin}" chưa được cấp phép trong Authorized JavaScript origins của OAuth 2.0 Client ID trên Google Cloud Console.`);
             (mismatchErr as any).code = 'auth/origin-mismatch';
@@ -392,7 +459,10 @@ export const requestGISToken = async (promptMode: string = ''): Promise<{ user: 
             reject(mismatchErr);
             return;
           }
-          reject(err);
+
+          const wrappedErr = err instanceof Error ? err : new Error(`Google GIS Error: ${errStr}`);
+          (wrappedErr as any).code = (err as any)?.code || 'auth/gis-error';
+          reject(wrappedErr);
         }
       });
 
@@ -441,36 +511,79 @@ export const autoRestoreDriveSession = async (): Promise<{ user: any; accessToke
     }
   }
 
-  // 2. Token expired or not present: try GIS Silent Token Request (prompt: '')
+  // 2. Do NOT invoke requestGISToken('') without an active user gesture:
+  // GIS initTokenClient().requestAccessToken() always opens a popup window via window.open(),
+  // which browsers block on page load / background timers. The UI shows "1-Click Nối Drive" instead.
+  const hasUserGesture =
+    typeof navigator !== 'undefined' && (navigator as any).userActivation
+      ? Boolean((navigator as any).userActivation.isActive)
+      : false;
+
+  if (!hasUserGesture) {
+    return null;
+  }
+
   try {
-    console.log('[GoogleDrive AutoLink] Attempting silent background GIS token refresh...');
     const result = await requestGISToken('');
-    console.log('[GoogleDrive AutoLink] Silent auto-link successfully restored Drive connection!');
     return result;
-  } catch (silentErr) {
-    console.log('[GoogleDrive AutoLink] Silent auto-refresh not available without user interaction (1-click relink available).');
+  } catch {
     return null;
   }
 };
 
-// 1-Click Fast Re-link (tries silent refresh first, then quick account select)
+// 1-Click Fast Connect / Re-link
+// CRITICAL: Never chain multiple async popup calls on a single click!
+// Browsers allow only ONE window.open() per user gesture; chaining causes auth/popup-blocked
+// and swallows the real underlying OAuth error.
 export const quickConnectGoogleDrive = async (): Promise<{ user: any; accessToken: string } | null> => {
-  try {
-    return await requestGISToken('');
-  } catch {
-    try {
-      return await requestGISToken('select_account');
-    } catch {
-      return await googleSignIn();
+  // 1. If cached token is still valid, return immediately without opening any popup
+  if (isDriveTokenValid()) {
+    const token = safeStorage.getItem('google_drive_access_token');
+    const profileStr = safeStorage.getItem('google_drive_user_profile');
+    if (token) {
+      cachedAccessToken = token;
+      let userObj: any = { displayName: 'Google Drive User' };
+      if (profileStr) {
+        try {
+          userObj = JSON.parse(profileStr);
+        } catch {}
+      }
+      return { user: userObj, accessToken: token };
     }
   }
+
+  // 2. If user explicitly configured their own Custom Google OAuth Client ID, use GIS directly on click gesture
+  const customClientId = safeStorage.getItem('custom_google_client_id')?.trim();
+  if (customClientId) {
+    try {
+      return await requestGISToken(isDriveAutoConnectEnabled() ? '' : 'consent select_account');
+    } catch (err: any) {
+      if (err?.code === 'auth/popup-closed-by-user') {
+        return null;
+      }
+      throw err;
+    }
+  }
+
+  // 3. Default: invoke Firebase signInWithPopup synchronously on the click gesture (preserves user activation!)
+  return await googleSignIn({ fastReconnect: isDriveAutoConnectEnabled() });
 };
 
-// Sign in with Google Popup with GIS Fallback
-export const googleSignIn = async (): Promise<{ user: any; accessToken: string } | null> => {
+// Redirect-based Sign-In fallback for strict popup blockers or in-app WebViews (no popup required)
+export const googleSignInRedirect = async (): Promise<void> => {
+  const activeProvider = createGoogleProvider(isDriveAutoConnectEnabled());
+  await signInWithRedirect(auth, activeProvider);
+};
+
+// Sign in with Google Popup (preserves synchronous user gesture)
+export const googleSignIn = async (options?: { fastReconnect?: boolean }): Promise<{ user: any; accessToken: string } | null> => {
+  if (isSigningIn) {
+    return null;
+  }
   try {
     isSigningIn = true;
-    const result = await signInWithPopup(auth, provider);
+    const activeProvider = options?.fastReconnect ? createGoogleProvider(true) : provider;
+    const result = await signInWithPopup(auth, activeProvider);
     const credential = GoogleAuthProvider.credentialFromResult(result);
     if (!credential?.accessToken) {
       throw new Error('Failed to retrieve the Google Drive authorization token from active session.');
@@ -496,13 +609,26 @@ export const googleSignIn = async (): Promise<{ user: any; accessToken: string }
     const errStr = error?.message || String(error);
     const errCode = error?.code || '';
 
-    // If user closed the popup, it is a normal user cancellation, not a system failure
-    if (errCode === 'auth/popup-closed-by-user' || errStr.includes('popup-closed-by-user')) {
-      console.warn('Google Sign-in popup was closed by user.');
+    // If user closed the popup or cancelled duplicate popup request, treat as benign cancellation
+    if (
+      errCode === 'auth/popup-closed-by-user' ||
+      errCode === 'auth/cancelled-popup-request' ||
+      errStr.includes('popup-closed-by-user') ||
+      errStr.includes('cancelled-popup-request')
+    ) {
+      console.warn('Google Sign-in popup was closed or cancelled by user.');
       return null;
     }
 
     console.error('Google Sign-in Error:', error);
+
+    if (errCode === 'auth/popup-blocked' || errStr.includes('popup-blocked')) {
+      const popupErr = new Error(
+        'Trình duyệt đã chặn cửa sổ bật lên (Popup) khi mở đăng nhập Google Drive.'
+      );
+      (popupErr as any).code = 'auth/popup-blocked';
+      throw popupErr;
+    }
 
     if (
       errStr.includes('access_denied') || 
@@ -517,27 +643,38 @@ export const googleSignIn = async (): Promise<{ user: any; accessToken: string }
       throw accessErr;
     }
 
-    // If Firebase threw auth/unauthorized-domain or partitioned storage error, automatically fallback to GIS
+    // If Firebase threw auth/unauthorized-domain, only auto-fallback to GIS if user gesture is still active;
+    // otherwise throw clean auth/unauthorized-domain so ErrorModal can offer a 1-click GIS button with a fresh user gesture.
     if (
       errCode === 'auth/unauthorized-domain' || 
       errStr.includes('unauthorized-domain') || 
       errStr.includes('unauthorized domain') ||
       errCode === 'auth/internal-error'
     ) {
-      console.warn('Firebase popup encountered auth/unauthorized-domain. Automatically attempting Google Identity Services (GIS) Token Client...');
-      try {
-        const gisResult = await requestGISToken('select_account');
-        return gisResult;
-      } catch (gisErr: any) {
-        console.error('GIS token request failed as well:', gisErr);
-        const currentHost = typeof window !== 'undefined' ? window.location.hostname : 'localhost';
-        const unauthErr = new Error(
-          `Tên miền hoặc IP "${currentHost}" chưa được cấp phép trong danh sách "Authorized Domains" của dự án Firebase (gen-lang-client-0018947505).`
-        );
-        (unauthErr as any).code = 'auth/unauthorized-domain';
-        (unauthErr as any).currentHost = currentHost;
-        throw unauthErr;
+      const hasActiveGesture =
+        typeof navigator !== 'undefined' && (navigator as any).userActivation
+          ? Boolean((navigator as any).userActivation.isActive)
+          : false;
+
+      if (hasActiveGesture) {
+        try {
+          console.warn('Firebase popup encountered auth/unauthorized-domain while user gesture is active. Attempting GIS Token Client...');
+          return await requestGISToken('select_account');
+        } catch (gisErr: any) {
+          if (gisErr?.code === 'auth/popup-closed-by-user') {
+            return null;
+          }
+          console.error('GIS token request failed as well:', gisErr);
+        }
       }
+
+      const currentHost = typeof window !== 'undefined' ? window.location.hostname : 'localhost';
+      const unauthErr = new Error(
+        `Tên miền hoặc IP "${currentHost}" chưa được cấp phép trong danh sách "Authorized Domains" của dự án Firebase (gen-lang-client-0018947505).`
+      );
+      (unauthErr as any).code = 'auth/unauthorized-domain';
+      (unauthErr as any).currentHost = currentHost;
+      throw unauthErr;
     }
 
     throw error;

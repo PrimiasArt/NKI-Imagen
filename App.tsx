@@ -90,6 +90,8 @@ import { ApiKeyModal } from './components/ApiKeyModal';
 import {
   initAuth,
   googleSignIn,
+  googleSignInRedirect,
+  signInWithGIS,
   logout,
   fetchImageAsBlob,
   uploadFileToDrive,
@@ -1610,10 +1612,14 @@ const ErrorModal: React.FC<{
   solutions?: string[]; 
   onClose: () => void;
   onReAuthenticate?: () => void;
+  onRedirectSignIn?: () => void;
+  onGisSignIn?: () => void;
   isAccessDenied403?: boolean;
   isDriveError?: boolean;
+  isPopupBlocked?: boolean;
+  isUnauthorizedDomain?: boolean;
   onDisableDrive?: () => void;
-}> = ({ title, message, solutions, onClose, onReAuthenticate, isAccessDenied403, isDriveError, onDisableDrive }) => {
+}> = ({ title, message, solutions, onClose, onReAuthenticate, onRedirectSignIn, onGisSignIn, isAccessDenied403, isDriveError, isPopupBlocked, isUnauthorizedDomain, onDisableDrive }) => {
     useEffect(() => {
         document.body.style.overflow = 'hidden';
         return () => { document.body.style.overflow = 'unset'; };
@@ -1657,6 +1663,39 @@ const ErrorModal: React.FC<{
                       <span>Chuyển sang http://localhost:3000 (Sửa lỗi Drive)</span>
                     </button>
                   )}
+                  {onReAuthenticate && (
+                    <button 
+                      onClick={() => {
+                        onClose();
+                        onReAuthenticate();
+                      }}
+                      className="w-full py-3.5 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-black rounded-2xl transition-all tracking-widest uppercase text-xs border border-blue-400/20 shadow-[0_0_15px_rgba(59,130,246,0.3)]"
+                    >
+                      {isPopupBlocked ? 'Thử Mở Lại Cửa Sổ Đăng Nhập (Popup)' : 'Đăng Nhập Lại / Cấp Quyền Google Drive'}
+                    </button>
+                  )}
+                  {isPopupBlocked && onRedirectSignIn && (
+                    <button
+                      onClick={() => {
+                        onClose();
+                        onRedirectSignIn();
+                      }}
+                      className="w-full py-3.5 bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white font-black rounded-2xl transition-all tracking-widest uppercase text-xs border border-indigo-400/20 shadow-[0_0_15px_rgba(99,102,241,0.3)]"
+                    >
+                      Đăng Nhập Chuyển Hướng (Không Cần Popup)
+                    </button>
+                  )}
+                  {isUnauthorizedDomain && onGisSignIn && (
+                    <button
+                      onClick={() => {
+                        onClose();
+                        onGisSignIn();
+                      }}
+                      className="w-full py-3.5 bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white font-black rounded-2xl transition-all tracking-widest uppercase text-xs border border-indigo-400/20 shadow-[0_0_15px_rgba(99,102,241,0.3)]"
+                    >
+                      Thử Kết Nối Qua Google OAuth (GIS)
+                    </button>
+                  )}
                   {(isAccessDenied403 || isDriveError) && onDisableDrive && (
                     <button 
                       onClick={() => {
@@ -1665,17 +1704,6 @@ const ErrorModal: React.FC<{
                       className="w-full py-3.5 bg-emerald-500 hover:bg-emerald-600 active:bg-emerald-700 text-white font-black rounded-2xl transition-all tracking-widest uppercase text-xs border border-emerald-400/20 shadow-[0_0_15px_rgba(16,185,129,0.3)]"
                     >
                       Bỏ qua Google Drive (Lưu ảnh trực tiếp về máy)
-                    </button>
-                  )}
-                  {onReAuthenticate && (
-                    <button 
-                      onClick={() => {
-                        onReAuthenticate();
-                        onClose();
-                      }}
-                      className="w-full py-3.5 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-black rounded-2xl transition-all tracking-widest uppercase text-xs border border-blue-400/20 shadow-[0_0_15px_rgba(59,130,246,0.3)]"
-                    >
-                      Đăng Nhập Lại / Cấp Quyền Google Drive
                     </button>
                   )}
                   <button onClick={onClose} className="w-full py-3.5 bg-white/10 hover:bg-white/20 text-white font-black rounded-2xl transition-all tracking-widest uppercase text-xs border border-white/10">Đóng / Đã Hiểu</button>
@@ -2584,6 +2612,8 @@ interface ErrorDetails {
   isAuthError?: boolean;
   isAccessDenied403?: boolean;
   isDriveError?: boolean;
+  isPopupBlocked?: boolean;
+  isUnauthorizedDomain?: boolean;
 }
 
 const App: React.FC = () => {
@@ -2691,7 +2721,7 @@ const App: React.FC = () => {
         showCleanToast('Đã kết nối Google Drive thành công!');
       }
     } catch (err: any) {
-      if (err?.code === 'auth/popup-closed-by-user') {
+      if (err?.code === 'auth/popup-closed-by-user' || err?.code === 'auth/cancelled-popup-request') {
         return;
       }
       handleError(err, "Không thể kết nối Google Drive.");
@@ -3708,8 +3738,8 @@ const App: React.FC = () => {
   };
 
   const handleError = useCallback((err: any, defaultMessage: string = "Operation failed.") => {
-    // Silently ignore if user simply closed the OAuth popup
-    if (err?.code === 'auth/popup-closed-by-user') {
+    // Silently ignore if user simply closed or cancelled the OAuth popup
+    if (err?.code === 'auth/popup-closed-by-user' || err?.code === 'auth/cancelled-popup-request') {
       return;
     }
 
@@ -3719,6 +3749,7 @@ const App: React.FC = () => {
 
     // Handle stringified JSON errors or Error objects with JSON-like messages
     const errStr = typeof err === 'string' ? err : (err?.message || String(err));
+    const errCode = typeof err?.code === 'string' ? err.code : '';
     
     try {
       if (errStr.includes('{')) {
@@ -3741,37 +3772,45 @@ const App: React.FC = () => {
     // Check message for quota/auth keywords
     const lowerMsg = message.toLowerCase();
 
+    // Check specifically for Popup Blocked (Firebase auth/popup-blocked or GIS popup_failed_to_open)
+    const isPopupBlocked = errCode === 'auth/popup-blocked' ||
+                           lowerMsg.includes('popup-blocked') ||
+                           lowerMsg.includes('popup_failed_to_open') ||
+                           lowerMsg.includes('popup blocked');
+
     // Check specifically for Google Drive errors
-    const isDriveApiDisabled = err?.code === 'DRIVE_API_DISABLED' || 
+    const isDriveApiDisabled = errCode === 'DRIVE_API_DISABLED' || 
                                lowerMsg.includes('accessnotconfigured') || 
                                lowerMsg.includes('has not been used in project') ||
                                (lowerMsg.includes('drive.googleapis.com') && lowerMsg.includes('disabled'));
 
-    const isDriveScopeMissing = err?.code === 'DRIVE_SCOPE_MISSING' || 
+    const isDriveScopeMissing = errCode === 'DRIVE_SCOPE_MISSING' || 
                                 lowerMsg.includes('insufficientpermission') || 
                                 lowerMsg.includes('insufficient permission') ||
                                 lowerMsg.includes('insufficient authentication scopes') ||
                                 lowerMsg.includes('not granted the app read and write');
 
-    const isOriginMismatch = err?.code === 'auth/origin-mismatch' || 
+    const isOriginMismatch = errCode === 'auth/origin-mismatch' || 
                              lowerMsg.includes('origin_mismatch') || 
                              lowerMsg.includes('origin mismatch') ||
                              lowerMsg.includes('origin=');
 
     const isUnauthorizedDomain = !isOriginMismatch && (
-                                 err?.code === 'auth/unauthorized-domain' || 
+                                 errCode === 'auth/unauthorized-domain' || 
                                  lowerMsg.includes('unauthorized-domain') || 
                                  lowerMsg.includes('unauthorized domain'));
 
     const isAccessDenied403 = !isOriginMismatch && !isDriveApiDisabled && !isDriveScopeMissing && !isUnauthorizedDomain && (
                               lowerMsg.includes("access_denied") || 
                               lowerMsg.includes("access denied") || 
-                              err?.code === 'auth/access-denied');
+                              errCode === 'auth/access-denied');
 
     const isAuthError = !isOriginMismatch && !isAccessDenied403 && !isDriveApiDisabled && (
+                        isPopupBlocked ||
                         isDriveScopeMissing ||
                         isUnauthorizedDomain ||
-                        err?.code === 'DRIVE_TOKEN_EXPIRED' ||
+                        errCode.startsWith('auth/') ||
+                        errCode === 'DRIVE_TOKEN_EXPIRED' ||
                         lowerMsg.includes("credential") || 
                         lowerMsg.includes("expired") || 
                         lowerMsg.includes("unauthenticated") || 
@@ -3779,7 +3818,23 @@ const App: React.FC = () => {
                         lowerMsg.includes("401") ||
                         lowerMsg.includes("sign-in"));
 
-    if (isOriginMismatch) {
+    const isDriveError = isPopupBlocked ||
+                         isOriginMismatch ||
+                         isDriveApiDisabled ||
+                         isDriveScopeMissing ||
+                         isAccessDenied403 ||
+                         isUnauthorizedDomain ||
+                         errCode.startsWith('DRIVE_') ||
+                         errCode.startsWith('auth/');
+
+    if (isPopupBlocked) {
+        title = "Cửa Sổ Đăng Nhập Bị Chặn (Popup Blocked)";
+        message = "Trình duyệt đã chặn cửa sổ bật lên (Popup) khi mở trang đăng nhập Google Drive.";
+        solutions.push("Cách 1 (Khuyên dùng): Bấm trực tiếp nút 'Thử Mở Lại Cửa Sổ Đăng Nhập (Popup)' màu xanh bên dưới.");
+        solutions.push("Cách 2 (Không cần mở Popup): Bấm nút 'Đăng Nhập Chuyển Hướng (Không Cần Popup)' để xác thực Google ngay trên tab hiện tại.");
+        solutions.push("Nếu trình duyệt vẫn chặn: Bấm vào biểu tượng Chặn Popup ở góc phải thanh địa chỉ trình duyệt > Chọn 'Luôn cho phép cửa sổ bật lên và chuyển hướng từ trang này' (Always allow pop-ups).");
+        solutions.push("Không bắt buộc dùng Google Drive: Bấm 'Bỏ qua Google Drive' để tiếp tục tạo và lưu ảnh trực tiếp về máy tính bình thường.");
+    } else if (isOriginMismatch) {
         title = "Lỗi 400: origin_mismatch (Chưa Ủy Quyền Domain trên Google Cloud)";
         const currentOrigin = typeof window !== 'undefined' ? window.location.origin : 'https://nki-imagen.vercel.app';
         message = `Tên miền hiện tại ("${currentOrigin}") chưa được thêm vào "Authorized JavaScript origins" của OAuth 2.0 Client ID trên Google Cloud Console.`;
@@ -3793,8 +3848,8 @@ const App: React.FC = () => {
         title = "Chưa Cấp Phép Tên Miền (Authorized Domain)";
         const currentHost = typeof window !== 'undefined' ? window.location.hostname : 'localhost';
         message = `Tên miền hoặc IP "${currentHost}" chưa được khai báo trong danh sách "Authorized Domains" của dự án Firebase (gen-lang-client-0018947505).`;
-        solutions.push(`Thêm "${currentHost}" vào Firebase: Mở Firebase Console (https://console.firebase.google.com) > Chọn project "gen-lang-client-0018947505" > Vào mục "Authentication" > Tab "Settings" > Phần "Authorized domains" > Bấm "Add domain" và nhập: ${currentHost}`);
-        solutions.push("Nếu đang mở bằng IP LAN: Đảm bảo bạn đang truy cập bằng đường dẫn http://localhost:3000.");
+        solutions.push(`Thêm "${currentHost}" vào Firebase: Mở Firebase Console (https://console.firebase.google.com/project/gen-lang-client-0018947505/authentication/settings) > Phần "Authorized domains" > Bấm "Add domain" và nhập: ${currentHost}`);
+        solutions.push("Hoặc nếu bạn đã thêm Origin trong Google Cloud Console OAuth Client, bấm nút 'Thử Kết Nối Qua Google OAuth (GIS)' bên dưới.");
         solutions.push("Không bắt buộc dùng Google Drive: Bấm 'Bỏ qua Google Drive' bên dưới để tải ảnh trực tiếp về máy tính bằng 'Export ZIP' hoặc 'Raw Images'.");
     } else if (isDriveApiDisabled) {
         title = "Chưa Bật (Enable) Google Drive API";
@@ -3817,9 +3872,9 @@ const App: React.FC = () => {
         solutions.push("Nếu Google hiện cảnh báo 'Google hasn\\'t verified this app', bấm 'Advanced' (Nâng cao) > Chọn 'Go to [App] (unsafe)' rồi tích chọn quyền Google Drive.");
         solutions.push("Không cần Google Drive: Bạn vẫn có thể tạo ảnh bình thường và bấm nút 'Bỏ qua Google Drive' bên dưới để tải ảnh trực tiếp về máy tính.");
     } else if (isAuthError) {
-        title = "Authentication Error";
-        solutions.push("Ensure your Google Drive account is actively connected.");
-        solutions.push("Click 'Re-Authenticate' to log in and renew permissions securely.");
+        title = "Lỗi Xác Thực Tài Khoản (Authentication Error)";
+        solutions.push("Kiểm tra kết nối tài khoản Google Drive của bạn.");
+        solutions.push("Bấm nút 'Đăng Nhập Lại / Cấp Quyền Google Drive' bên dưới để làm mới phiên đăng nhập.");
     } else if (lowerMsg.includes("429") || lowerMsg.includes("resource_exhausted") || lowerMsg.includes("quota exceeded") || lowerMsg.includes("too many requests")) {
         title = "Neural Quota Limit";
         if (solutions.length === 0) {
@@ -3827,7 +3882,24 @@ const App: React.FC = () => {
             solutions.push("Wait 1–3 minutes before initiating another synthesis.");
             solutions.push("Verify your current quota status in Google AI Studio.");
         }
-    } else if (lowerMsg.includes("safety") || lowerMsg.includes("blocked")) {
+    } else if (
+        !isAuthError &&
+        !isDriveError &&
+        (
+          lowerMsg.includes("safety") ||
+          lowerMsg.includes("prohibited_content") ||
+          lowerMsg.includes("harm_category") ||
+          (
+            lowerMsg.includes("blocked") &&
+            !lowerMsg.includes("popup") &&
+            !lowerMsg.includes("auth/") &&
+            !lowerMsg.includes("firebase") &&
+            !lowerMsg.includes("cors") &&
+            !lowerMsg.includes("client") &&
+            !lowerMsg.includes("localstorage")
+          )
+        )
+    ) {
         title = "Safety Restriction";
         
         // Common triggers detection
@@ -3848,8 +3920,7 @@ const App: React.FC = () => {
         solutions.push("Try rephrasing your prompt to be more abstract or less descriptive of human anatomy.");
     }
     
-    const isDriveError = isDriveApiDisabled || isDriveScopeMissing || isAccessDenied403 || isUnauthorizedDomain || (typeof err?.code === 'string' && err.code.startsWith('DRIVE_'));
-    setErrorDetails({ title, message, solutions, isAuthError, isAccessDenied403, isDriveError });
+    setErrorDetails({ title, message, solutions, isAuthError, isAccessDenied403, isDriveError, isPopupBlocked, isUnauthorizedDomain });
   }, [jsonInput, refinePrompt, converterInput]);
 
   const handleApplyPreset = (presetIdentifier: string) => {
@@ -5191,7 +5262,7 @@ const App: React.FC = () => {
     }
   };
 
-  const handleSaveToGoogleDrive = async (src: string, description?: string, itemId?: string) => {
+  const handleSaveToGoogleDrive = async (src: string, description?: string, itemId?: string, isAutoSync: boolean = false) => {
     // Determine an identifier for tracking loading
     const trackingId = itemId || src;
     setDriveSavingId(trackingId);
@@ -5200,6 +5271,10 @@ const App: React.FC = () => {
       // Step 1: Ensure user is signed in & retrieve valid auth token
       let token = getAccessToken();
       if (!googleUser || !token) {
+        if (isAutoSync) {
+          // Never trigger a browser popup automatically from a background effect
+          return;
+        }
         setPendingDriveAction({ type: 'save', args: [src, description, itemId] });
         const loginResult = await googleSignIn();
         if (!loginResult) {
@@ -5301,8 +5376,8 @@ const App: React.FC = () => {
       syncedIdsRef.current.add(latestItem.id);
       
       if (googleUser && getAccessToken()) {
-        // Automatically save to Drive
-        handleSaveToGoogleDrive(latestItem.src, latestItem.description, latestItem.id);
+        // Automatically save to Drive (background mode: never force popup)
+        handleSaveToGoogleDrive(latestItem.src, latestItem.description, latestItem.id, true);
       }
     }
   }, [galleryItems, collections, googleUser]);
@@ -5862,6 +5937,8 @@ const App: React.FC = () => {
               onClose={() => setErrorDetails(null)} 
               isAccessDenied403={errorDetails.isAccessDenied403}
               isDriveError={errorDetails.isDriveError}
+              isPopupBlocked={errorDetails.isPopupBlocked}
+              isUnauthorizedDomain={errorDetails.isUnauthorizedDomain}
               onDisableDrive={() => {
                 const pending = pendingDriveAction;
                 clearDriveAutoConnect();
@@ -5872,9 +5949,31 @@ const App: React.FC = () => {
                   handleDownloadImage(pending.args[0], pending.args[1]);
                 }
               }}
+              onRedirectSignIn={errorDetails.isPopupBlocked ? async () => {
+                try {
+                  await googleSignInRedirect();
+                } catch (e: any) {
+                  console.error("Redirect Sign-In failed:", e);
+                  handleError(e, "Không thể chuyển hướng đăng nhập Google Drive.");
+                }
+              } : undefined}
+              onGisSignIn={errorDetails.isUnauthorizedDomain ? async () => {
+                try {
+                  const res = await signInWithGIS();
+                  if (res) {
+                    setGoogleUser(res.user);
+                    showCleanToast('Đã kết nối Google Drive qua OAuth GIS thành công!');
+                  }
+                } catch (e: any) {
+                  if (e?.code === 'auth/popup-closed-by-user' || e?.code === 'auth/cancelled-popup-request') {
+                    return;
+                  }
+                  handleError(e, "Kết nối Google OAuth GIS thất bại.");
+                }
+              } : undefined}
               onReAuthenticate={(errorDetails.isAuthError || errorDetails.isDriveError) ? async () => {
                 try {
-                  const res = await googleSignIn();
+                  const res = await quickConnectGoogleDrive();
                   if (res) {
                     setGoogleUser(res.user);
                     setDriveSaveStatus({
