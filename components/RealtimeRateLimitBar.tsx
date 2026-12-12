@@ -33,27 +33,27 @@ export const RealtimeRateLimitBar: React.FC<RealtimeRateLimitBarProps> = ({
   const rpmPercentage = state.rpmPercentage;
   const tokensRemaining = Math.max(0, state.tpmLimit - state.tpmUsage);
 
-  // Status colors & labels
-  let statusColor = 'from-emerald-500 to-teal-400';
-  let statusBadgeColor = 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30';
-  let statusLabel = 'An toàn';
-  let statusIcon = '🟢';
+  // Leica Instrument Status colors & labels
+  let statusColor = 'bg-primary-400';
+  let statusDotColor = 'bg-emerald-400';
+  let statusBadgeColor = 'bg-white/[0.04] text-zinc-300 border-white/10';
+  let statusLabel = 'Normal';
 
   if (state.isServerThrottled) {
-    statusColor = 'from-red-600 via-rose-600 to-amber-600 animate-pulse';
-    statusBadgeColor = 'bg-red-500/25 text-red-300 border-red-500/50 animate-pulse';
-    statusLabel = 'Google 429: Đang chờ Cooldown';
-    statusIcon = '⛔';
+    statusColor = 'bg-[#D9232E]';
+    statusDotColor = 'bg-[#D9232E]';
+    statusBadgeColor = 'bg-red-500/15 text-red-300 border-red-500/30';
+    statusLabel = 'Cooldown 429';
   } else if (state.isCritical) {
-    statusColor = 'from-red-600 via-rose-500 to-amber-500 animate-pulse';
-    statusBadgeColor = 'bg-red-500/20 text-red-400 border-red-500/40 animate-pulse';
-    statusLabel = 'Cận 429! Chờ cooldown';
-    statusIcon = '🔴';
+    statusColor = 'bg-[#D9232E]';
+    statusDotColor = 'bg-[#D9232E]';
+    statusBadgeColor = 'bg-red-500/15 text-red-300 border-red-500/30';
+    statusLabel = 'Near Limit';
   } else if (state.isWarning) {
-    statusColor = 'from-amber-500 to-orange-400';
-    statusBadgeColor = 'bg-amber-500/20 text-amber-400 border-amber-500/30';
-    statusLabel = 'Cẩn trọng';
-    statusIcon = '🟡';
+    statusColor = 'bg-amber-400';
+    statusDotColor = 'bg-amber-400';
+    statusBadgeColor = 'bg-amber-500/10 text-amber-300 border-amber-500/25';
+    statusLabel = 'High Load';
   }
 
   const handleApplyCustomTpm = (e: React.FormEvent) => {
@@ -67,53 +67,50 @@ export const RealtimeRateLimitBar: React.FC<RealtimeRateLimitBarProps> = ({
 
   return (
     <div className={`w-full relative ${className}`}>
-      {/* Compact Status Pill Bar */}
-      <div className="backdrop-blur-xl bg-zinc-950/60 hover:bg-zinc-950/80 border border-white/10 rounded-xl px-3 py-1.5 shadow-md transition-all flex items-center justify-between gap-3 text-xs">
-        {/* Left: Status indicator & Live TPM/RPM */}
-        <div className="flex items-center gap-2.5 min-w-0">
+      {/* Compact Precision Telemetry Bar */}
+      <div className="bg-[#131316] border border-white/[0.08] rounded-lg px-2.5 py-1 flex items-center justify-between gap-2.5 text-xs">
+        {/* Left: Status LED & Meter */}
+        <div className="flex items-center gap-2 min-w-0">
           <div className="flex items-center gap-1.5 flex-none">
-            <span className="text-xs">{statusIcon}</span>
-            <span className="text-[10px] font-black uppercase tracking-wider text-white/80 hidden sm:inline">
-              Rate Limit
-            </span>
-            <span className={`text-[8px] font-black uppercase px-2 py-0.5 rounded-full border ${statusBadgeColor}`}>
+            <span className={`w-1.5 h-1.5 rounded-full ${statusDotColor}`} />
+            <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded border ${statusBadgeColor}`}>
               {statusLabel}
             </span>
           </div>
 
           {state.cooldownSeconds > 0 && (
-            <span className="text-[9px] font-mono font-bold text-amber-400 bg-amber-400/10 px-2 py-0.5 rounded-md border border-amber-400/30 flex items-center gap-1 animate-pulse flex-none">
-              ⏳ Reset {state.cooldownSeconds}s
+            <span className="text-[10px] font-mono text-primary-300 bg-primary-500/10 px-1.5 py-0.5 rounded border border-primary-500/25 flex items-center gap-1 flex-none">
+              {state.cooldownSeconds}s
             </span>
           )}
 
-          {/* Mini progress bar inside the pill */}
-          <div className="w-16 sm:w-24 h-1.5 bg-white/10 rounded-full overflow-hidden flex-none hidden md:block">
+          {/* Hairline progress meter */}
+          <div className="w-14 sm:w-20 h-1 bg-white/10 rounded-full overflow-hidden flex-none hidden md:block">
             <div 
-              className={`h-full rounded-full bg-gradient-to-r ${statusColor} transition-all duration-500`}
+              className={`h-full rounded-full ${statusColor} transition-all duration-500`}
               style={{ width: `${Math.max(4, Math.min(100, tpmPercentage))}%` }}
             />
           </div>
         </div>
 
-        {/* Right: Numbers & Trigger buttons */}
-        <div className="flex items-center gap-2.5 text-[10px] font-mono flex-none">
-          <div className="flex items-center gap-1 text-white/90">
-            <span className="text-white/40 font-sans font-bold">TPM:</span>
-            <span className={`font-bold ${state.isCritical ? 'text-rose-400' : 'text-primary-300'}`}>
+        {/* Right: Tabular Monospace Telemetry & Controls */}
+        <div className="flex items-center gap-2 text-[11px] font-mono tabular-nums flex-none">
+          <div className="flex items-center gap-1 text-zinc-300">
+            <span className="text-zinc-500">TPM</span>
+            <span className={state.isCritical ? 'text-red-400 font-medium' : 'text-primary-300 font-medium'}>
               {(state.tpmUsage / 1000).toFixed(1)}k
             </span>
-            <span className="text-white/40">/ {(state.tpmLimit / 1000).toFixed(0)}k</span>
+            <span className="text-zinc-600">/{(state.tpmLimit / 1000).toFixed(0)}k</span>
           </div>
 
           <div className="w-px h-3 bg-white/10 hidden sm:block"></div>
 
-          <div className="items-center gap-1 text-white/90 hidden sm:flex">
-            <span className="text-white/40 font-sans font-bold">RPM:</span>
-            <span className={`font-bold ${state.rpmUsage >= 12 ? 'text-red-400' : 'text-emerald-300'}`}>
+          <div className="items-center gap-1 text-zinc-300 hidden sm:flex">
+            <span className="text-zinc-500">RPM</span>
+            <span className={state.rpmUsage >= 12 ? 'text-red-400 font-medium' : 'text-zinc-200 font-medium'}>
               {state.rpmUsage}
             </span>
-            <span className="text-white/40">/{state.rpmLimit}</span>
+            <span className="text-zinc-600">/{state.rpmLimit}</span>
           </div>
 
           <div className="w-px h-3 bg-white/10"></div>
@@ -121,20 +118,21 @@ export const RealtimeRateLimitBar: React.FC<RealtimeRateLimitBarProps> = ({
           <button
             type="button"
             onClick={() => setShowPlanner(true)}
-            className="px-2 py-1 rounded-lg text-[9px] font-sans font-black uppercase tracking-wider transition-all flex items-center gap-1 bg-white/5 hover:bg-white/15 text-white/80 hover:text-white border border-white/10 active:scale-95"
+            className="px-2 py-0.5 rounded bg-white/[0.04] hover:bg-white/[0.08] text-[10px] font-sans font-medium text-zinc-300 hover:text-white border border-white/[0.08] transition-colors"
             title="Xem chi tiết bảng tính toán token và hạn ngạch"
           >
-            <span>🧮</span>
-            <span className="hidden sm:inline">Định mức</span>
+            Định mức
           </button>
 
           <button
             type="button"
             onClick={() => setShowConfig(true)}
-            className="p-1 rounded-lg hover:bg-white/10 text-white/50 hover:text-white transition-colors"
+            className="p-1 rounded hover:bg-white/[0.08] text-zinc-500 hover:text-zinc-200 transition-colors"
             title="Cài đặt hạn ngạch TPM"
           >
-            ⚙️
+            <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+            </svg>
           </button>
         </div>
       </div>

@@ -246,28 +246,28 @@ export const JsonPromptEditor: React.FC<JsonPromptEditorProps> = ({
   return (
     <div className="relative w-full space-y-1.5">
       {/* 5 Recent Generations Quick Cycle Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-1.5 p-1.5 rounded-xl bg-zinc-900/60 border border-white/10 backdrop-blur-md">
+      <div className="flex flex-wrap items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#0E0E11] border border-white/[0.07]">
         <div className="flex items-center gap-1.5 flex-wrap">
-          <div className="flex items-center gap-1 text-[9px] font-black text-amber-400 uppercase tracking-wider pl-1">
-            <span>⚡</span>
-            <span>Lịch sử 5 lần:</span>
+          <div className="flex items-center gap-1.5 text-[10px] font-mono text-zinc-400 uppercase tracking-wider">
+            <span className="w-1.5 h-1.5 rounded-full bg-primary-400 inline-block" />
+            <span>Frames:</span>
           </div>
 
           {historyItems.length === 0 ? (
-            <span className="text-[10px] text-white/40 italic">
-              (Chưa có lần tạo ảnh nào - lịch sử sẽ tự lưu khi tạo thành công)
+            <span className="text-[11px] text-zinc-500">
+              Lưu tự động 5 cấu hình phơi sáng gần nhất
             </span>
           ) : (
-            <div className="flex items-center gap-1.5 flex-wrap">
+            <div className="flex items-center gap-1 flex-wrap">
               {/* Quick Cycle Backward */}
               <button
                 type="button"
                 onClick={handleCyclePrev}
                 disabled={activeHistoryIndex >= historyItems.length - 1}
-                className="px-2 py-1 bg-white/5 hover:bg-white/10 disabled:opacity-30 disabled:hover:bg-white/5 text-white/80 hover:text-white rounded-lg text-[9px] font-black uppercase tracking-wider border border-white/5 flex items-center gap-1 transition-all active:scale-95"
+                className="px-2 py-0.5 bg-[#17171B] hover:bg-[#202026] disabled:opacity-30 text-zinc-300 hover:text-white rounded text-[10px] font-mono border border-white/[0.07] transition-colors"
                 title="Lùi về cấu hình prompt lần tạo trước đó"
               >
-                <span>◀ Cũ hơn</span>
+                <span>‹ Prev</span>
               </button>
 
               {/* Numbered Pills 1 to 5 */}
@@ -278,15 +278,15 @@ export const JsonPromptEditor: React.FC<JsonPromptEditorProps> = ({
                     key={item.id}
                     type="button"
                     onClick={() => handleApplyHistory(idx)}
-                    className={`px-2 py-1 rounded-lg text-[9px] font-mono font-bold transition-all border flex items-center gap-1.5 ${
+                    className={`px-2 py-0.5 rounded text-[10px] font-mono transition-colors border flex items-center gap-1 ${
                       isActive 
-                        ? 'bg-amber-500 text-black border-amber-400 shadow-[0_0_12px_rgba(245,158,11,0.4)] scale-105' 
-                        : 'bg-white/5 text-white/70 border-white/10 hover:border-amber-400/40 hover:text-white'
+                        ? 'bg-primary-500 text-[#0B0B0C] border-primary-400 font-semibold' 
+                        : 'bg-[#17171B] text-zinc-300 border-white/[0.07] hover:border-primary-400/40 hover:text-white'
                     }`}
                     title={`#${idx + 1} (${formatRelativeTime(item.timestamp)}): ${item.subjectPreview}`}
                   >
-                    <span className="font-sans font-black">#{idx + 1}</span>
-                    <span className="text-[8px] opacity-70 hidden sm:inline truncate max-w-[80px]">
+                    <span>0{idx + 1}</span>
+                    <span className="text-[10px] font-sans opacity-75 hidden sm:inline truncate max-w-[72px]">
                       {item.subjectPreview}
                     </span>
                   </button>
@@ -298,10 +298,10 @@ export const JsonPromptEditor: React.FC<JsonPromptEditorProps> = ({
                 type="button"
                 onClick={handleCycleNext}
                 disabled={activeHistoryIndex <= 0}
-                className="px-2 py-1 bg-white/5 hover:bg-white/10 disabled:opacity-30 disabled:hover:bg-white/5 text-white/80 hover:text-white rounded-lg text-[9px] font-black uppercase tracking-wider border border-white/5 flex items-center gap-1 transition-all active:scale-95"
+                className="px-2 py-0.5 bg-[#17171B] hover:bg-[#202026] disabled:opacity-30 text-zinc-300 hover:text-white rounded text-[10px] font-mono border border-white/[0.07] transition-colors"
                 title="Tiến tới cấu hình prompt lần tạo mới hơn"
               >
-                <span>Mới hơn ▶</span>
+                <span>Next ›</span>
               </button>
             </div>
           )}

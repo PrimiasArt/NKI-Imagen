@@ -302,6 +302,54 @@ interface ThemeLightConfig {
 }
 
 const THEMES: Record<string, { label: string; colors: Record<number, string>; light: ThemeLightConfig }> = {
+  brass: {
+    label: "Leica Brass",
+    colors: {
+      50: '#fbf8f3', 100: '#f4ede0', 200: '#e8d9be', 300: '#dbc39b', 400: '#cfaf7e',
+      500: '#c8a97e', 600: '#b39264', 700: '#96774c', 800: '#785e3b', 900: '#5d482e', 950: '#332616'
+    },
+    light: {
+      bg1: '#f6f5f1',
+      bg2: '#eceae3',
+      card: '#ffffff',
+      cardBorder: '#dcd9cf',
+      panel: '#f2f0ea',
+      panelBorder: '#dedbd2',
+      header: 'rgba(250, 249, 245, 0.94)',
+      headerBorder: '#dedbd2',
+      input: '#faf9f5',
+      inputBorder: '#c8c4b8',
+      textPrimary: '#171614',
+      textSecondary: '#3f3d38',
+      textMuted: '#736f66',
+      navPillBg: '#ebe9e1',
+      navPillActive: '#ffffff'
+    }
+  },
+  titanium: {
+    label: "Silver Titanium",
+    colors: {
+      50: '#fafafa', 100: '#f4f4f5', 200: '#e4e4e7', 300: '#d4d4d8', 400: '#c4c4cc',
+      500: '#b0b0b8', 600: '#8e8e98', 700: '#6e6e77', 800: '#52525b', 900: '#3f3f46', 950: '#18181b'
+    },
+    light: {
+      bg1: '#f5f5f4',
+      bg2: '#ebebea',
+      card: '#ffffff',
+      cardBorder: '#dcdcdc',
+      panel: '#f2f2f2',
+      panelBorder: '#e2e2e2',
+      header: 'rgba(250, 250, 250, 0.94)',
+      headerBorder: '#e0e0e0',
+      input: '#fafafa',
+      inputBorder: '#cccccc',
+      textPrimary: '#141415',
+      textSecondary: '#3f3f46',
+      textMuted: '#71717a',
+      navPillBg: '#eaeaea',
+      navPillActive: '#ffffff'
+    }
+  },
   emerald: {
     label: "Emerald",
     colors: {
@@ -2821,8 +2869,27 @@ const App: React.FC = () => {
   const [errorDetails, setErrorDetails] = useState<ErrorDetails | null>(null);
   const [confirmAction, setConfirmAction] = useState<{ message: string, onConfirm: () => void } | null>(null);
   const [loadingMessage, setLoadingMessage] = useState<string>("Processing...");
-  const [currentTheme, setCurrentTheme] = useState<ThemeKey>('emerald');
+  const [currentTheme, setCurrentTheme] = useState<ThemeKey>(() => {
+    const saved = safeStorage.getItem('nki_studio_finish');
+    return saved && THEMES[saved] ? (saved as ThemeKey) : 'brass';
+  });
   const [isDarkMode, setIsDarkMode] = useState<boolean>(true);
+  const [isStudioToolsOpen, setIsStudioToolsOpen] = useState<boolean>(false);
+  const [studioToolsQuery, setStudioToolsQuery] = useState<string>('');
+
+  // Global Command Palette Shortcut (Ctrl+K / Cmd+K) for Studio Tools
+  useEffect(() => {
+    const handleGlobalKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setIsStudioToolsOpen(prev => !prev);
+      } else if (e.key === 'Escape' && isStudioToolsOpen) {
+        setIsStudioToolsOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleGlobalKeyDown);
+    return () => window.removeEventListener('keydown', handleGlobalKeyDown);
+  }, [isStudioToolsOpen]);
   const [historyItems, setHistoryItems] = useState<LogItem[]>([]);
   // Prompt History Vault States
   const [historySubTab, setHistorySubTab] = useState<'prompts' | 'logs'>('prompts');
@@ -3586,33 +3653,34 @@ const App: React.FC = () => {
 
   useEffect(() => {
     const root = document.documentElement;
-    const theme = THEMES[currentTheme];
+    const theme = THEMES[currentTheme] || THEMES.brass;
+    safeStorage.setItem('nki_studio_finish', String(currentTheme));
     
     // Set primary colors
     Object.entries(theme.colors).forEach(([shade, value]) => {
       root.style.setProperty(`--primary-${shade}`, String(value));
     });
     
-    // Set dynamic background and surface colors based on Dark/Light mode
+    // Set color-accurate Leica Optical Darkroom or Editorial Gallery Light surfaces
     if (isDarkMode) {
         root.classList.remove('light-mode');
         root.classList.add('dark-mode');
-        root.style.setProperty('--bg-color-1', '#131c2e');
-        root.style.setProperty('--bg-color-2', '#0a0f1a');
-        root.style.setProperty('--text-color', '#f1f5f9');
-        root.style.setProperty('--text-primary', '#f8fafc');
-        root.style.setProperty('--text-secondary', '#cbd5e1');
-        root.style.setProperty('--text-muted', '#94a3b8');
-        root.style.setProperty('--glass-bg', 'rgba(12, 18, 30, 0.7)');
+        root.style.setProperty('--bg-color-1', '#0e0e10');
+        root.style.setProperty('--bg-color-2', '#09090b');
+        root.style.setProperty('--text-color', '#f4f4f5');
+        root.style.setProperty('--text-primary', '#fafafa');
+        root.style.setProperty('--text-secondary', '#d4d4d8');
+        root.style.setProperty('--text-muted', '#71717a');
+        root.style.setProperty('--glass-bg', '#131316');
         root.style.setProperty('--glass-border', 'rgba(255, 255, 255, 0.08)');
-        root.style.setProperty('--panel-bg', 'rgba(9, 13, 23, 0.75)');
-        root.style.setProperty('--panel-border', 'rgba(255, 255, 255, 0.06)');
-        root.style.setProperty('--header-bg', 'rgba(7, 10, 18, 0.85)');
+        root.style.setProperty('--panel-bg', '#0d0d0f');
+        root.style.setProperty('--panel-border', 'rgba(255, 255, 255, 0.07)');
+        root.style.setProperty('--header-bg', 'rgba(12, 12, 14, 0.94)');
         root.style.setProperty('--header-border', 'rgba(255, 255, 255, 0.08)');
-        root.style.setProperty('--input-bg', 'rgba(255, 255, 255, 0.03)');
-        root.style.setProperty('--input-border', 'rgba(255, 255, 255, 0.08)');
-        root.style.setProperty('--subnav-bg', 'rgba(255, 255, 255, 0.04)');
-        root.style.setProperty('--subnav-active-bg', 'rgba(var(--primary-500-rgb), 0.18)');
+        root.style.setProperty('--input-bg', '#0a0a0c');
+        root.style.setProperty('--input-border', '#323238');
+        root.style.setProperty('--subnav-bg', '#121215');
+        root.style.setProperty('--subnav-active-bg', 'rgba(var(--primary-500-rgb), 0.14)');
     } else {
         root.classList.remove('dark-mode');
         root.classList.add('light-mode');
@@ -6305,229 +6373,359 @@ const App: React.FC = () => {
         onCreateAndMove={handleBatchCreateAndMove}
       />
 
-      {/* Apple visionOS Spatial Frosted Header */}
-      <header className="flex-none z-40 w-full backdrop-blur-3xl bg-slate-950/75 border-b border-white/[0.12] shadow-[0_8px_32px_rgba(0,0,0,0.5),inset_0_1px_1px_rgba(255,255,255,0.15)] sticky top-0">
-        <div className="max-w-[1720px] mx-auto flex items-center justify-between gap-3 py-2 px-4 lg:px-6">
-          <div className="flex items-center gap-3 group cursor-pointer" onClick={() => setActiveTab(AppMode.IMG_TO_JSON)}>
-            <div className="relative w-9 h-9 rounded-xl p-1 bg-white/5 border border-white/15 flex items-center justify-center shadow-[0_0_20px_rgba(var(--primary-500-rgb),0.25)] group-hover:scale-105 group-hover:border-primary-400/50 transition-all backdrop-blur-md overflow-hidden flex-shrink-0">
+      {/* Studio Tools Command Palette Modal (Ctrl+K / Cmd+K) */}
+      {isStudioToolsOpen && (
+        <div
+          className="fixed inset-0 z-[120] flex items-start justify-center bg-black/80 p-4 pt-16 sm:pt-24 animate-in fade-in duration-150"
+          onClick={() => setIsStudioToolsOpen(false)}
+        >
+          <div
+            className="w-full max-w-2xl glass-card bg-[#131316] border border-white/10 shadow-2xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Command Search Header */}
+            <div className="px-4 py-3 border-b border-white/[0.08] flex items-center gap-3 bg-[#0E0E10]">
+              <svg className="w-4 h-4 text-primary-400 flex-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+              </svg>
+              <input
+                type="text"
+                autoFocus
+                value={studioToolsQuery}
+                onChange={(e) => setStudioToolsQuery(e.target.value)}
+                placeholder="Tìm nhanh 13 công cụ quang học, hậu kỳ, sinh trắc & điện ảnh..."
+                className="flex-1 bg-transparent text-xs text-white placeholder-zinc-500 focus:outline-none"
+              />
+              <div className="flex items-center gap-1.5">
+                {(['brass', 'titanium', 'slate'] as ThemeKey[]).map((finishKey) => (
+                  <button
+                    key={finishKey}
+                    type="button"
+                    onClick={() => setCurrentTheme(finishKey)}
+                    title={`Chất liệu: ${THEMES[finishKey].label}`}
+                    className={`px-2 py-0.5 rounded text-[10px] font-mono border transition-colors ${
+                      currentTheme === finishKey
+                        ? 'border-primary-400/60 bg-primary-500/15 text-primary-300'
+                        : 'border-white/10 text-zinc-500 hover:text-zinc-300'
+                    }`}
+                  >
+                    {finishKey === 'brass' ? 'Brass' : finishKey === 'titanium' ? 'Titanium' : 'Graphite'}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => setIsStudioToolsOpen(false)}
+                  className="ml-1 px-2 py-0.5 rounded bg-white/5 border border-white/10 text-[10px] font-mono text-zinc-400 hover:text-white"
+                >
+                  ESC
+                </button>
+              </div>
+            </div>
+
+            {/* Categorized Studio Tools Grid */}
+            <div className="p-4 max-h-[68vh] overflow-y-auto custom-scrollbar space-y-4">
+              {[
+                {
+                  group: 'Quang học, Hậu kỳ & Không gian 3D',
+                  items: [
+                    { name: 'Cọ Sửa AI (Inpainting)', desc: 'Tô mask sửa cục bộ bàn tay, trang phục và xóa vật thể', tag: 'Mask', run: () => handleOpenInpainting() },
+                    { name: '3D Relight & Virtual Gaffer', desc: 'Đánh sáng Studio 3D trực quan và tái tạo hướng sáng', tag: 'Optics', run: () => setIsRelightingOpen(true) },
+                    { name: 'Spatial 3D Parallax', desc: 'Tạo chiều sâu không gian 3D, Stereo SBS & kính thực tế ảo', tag: '3D', run: () => setIsSpatial3DOpen(true) },
+                    { name: 'Aesthetic DNA Blender', desc: 'Pha trộn sắc độ, quang học, chất liệu và trường phái', tag: 'Color', run: () => setIsDnaBlenderOpen(true) },
+                  ]
+                },
+                {
+                  group: 'Nhân vật, Trang phục & Sinh trắc học',
+                  items: [
+                    { name: 'Thử Đồ 2.0 (Virtual Try-On)', desc: 'Ướm trang phục từ ảnh sản phẩm flat-lay lên người mẫu', tag: 'Editorial', run: () => handleOpenVirtualTryOn() },
+                    { name: 'Xoay Nhân Vật 360°', desc: 'Tạo bảng xoay 8 góc đồng nhất chuẩn Concept & VFX', tag: '8-Angle', run: () => handleOpenCharacterTurnaround() },
+                    { name: 'Tuổi & Vi Biểu Cảm (Biometric Morph)', desc: 'Thanh trượt độ tuổi 18–70 và 6 sắc thái biểu cảm khuôn mặt', tag: 'Biometric', run: () => handleOpenBiometricMorph() },
+                    { name: 'Kho Nhân Vật (Character Vault)', desc: 'Quản lý hồ sơ mẫu, vóc dáng và khóa gương mặt nhất quán', tag: 'Vault', run: () => { setVaultTargetSlot('refFace1'); setIsCharacterVaultOpen(true); } },
+                  ]
+                },
+                {
+                  group: 'Điện ảnh, Thương mại & Tự động hóa',
+                  items: [
+                    { name: 'Storyboard & Veo 3 Motion', desc: 'Phân cảnh điện ảnh 4 hồi và vector chuyển động máy quay', tag: 'Cinema', run: () => handleOpenStoryboard() },
+                    { name: 'Talking Actor (Lip-Sync)', desc: 'Chuyển chân dung tĩnh thành diễn viên thoại biểu cảm', tag: 'Video', run: () => setIsTalkingActorOpen(true) },
+                    { name: 'Voice Director', desc: 'Chỉ đạo và biên tập cấu trúc prompt bằng giọng nói', tag: 'Voice', run: () => setIsVoiceDirectorOpen(true) },
+                    { name: 'Lookbook Thương Mại 5 Góc', desc: 'Sinh đồng bộ 5 góc chụp sản phẩm & thời trang', tag: 'Commerce', run: () => handleOpenLookbook() },
+                    { name: 'Multiverse Node Graph', desc: 'Bàn dựng sơ đồ phân nhánh đa phương án sáng tạo', tag: 'Graph', run: () => setIsNodeGraphOpen(true) },
+                    { name: 'Dây Chuyền AI (Visual Pipeline)', desc: 'Tự động hóa Tạo ảnh → Khử dấu → Siêu nét 4K → Drive', tag: 'Auto', run: () => handleOpenPipeline() },
+                  ]
+                }
+              ].map((section) => {
+                const q = studioToolsQuery.trim().toLowerCase();
+                const visible = q
+                  ? section.items.filter(it => it.name.toLowerCase().includes(q) || it.desc.toLowerCase().includes(q) || it.tag.toLowerCase().includes(q))
+                  : section.items;
+                if (visible.length === 0) return null;
+                return (
+                  <div key={section.group} className="space-y-2">
+                    <div className="text-[11px] font-mono uppercase tracking-wider text-zinc-500 px-1">
+                      {section.group}
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {visible.map((tool) => (
+                        <button
+                          key={tool.name}
+                          type="button"
+                          onClick={() => {
+                            setIsStudioToolsOpen(false);
+                            setStudioToolsQuery('');
+                            tool.run();
+                          }}
+                          className="text-left p-3 rounded-lg bg-[#18181C] hover:bg-[#202026] border border-white/[0.07] hover:border-primary-400/40 transition-colors flex items-start justify-between gap-3 group"
+                        >
+                          <div className="min-w-0 space-y-0.5">
+                            <div className="text-xs font-medium text-zinc-100 group-hover:text-primary-300 transition-colors truncate">
+                              {tool.name}
+                            </div>
+                            <div className="text-[11px] text-zinc-500 leading-snug line-clamp-2">
+                              {tool.desc}
+                            </div>
+                          </div>
+                          <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-black/40 text-zinc-400 border border-white/[0.06] flex-none">
+                            {tool.tag}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Leica M11 Machined Titanium & Brass Studio Header */}
+      <header className="flex-none z-40 w-full sticky top-0">
+        <div className="max-w-[1720px] mx-auto flex items-center justify-between gap-3 h-13 py-2 px-4 lg:px-6">
+          {/* Left: Leica Red Dot & Engraved Studio Mark */}
+          <div className="flex items-center gap-2.5 cursor-pointer select-none" onClick={() => setActiveTab(AppMode.IMG_TO_JSON)}>
+            <div className="w-7 h-7 rounded-md p-1 bg-[#17171A] border border-white/10 flex items-center justify-center overflow-hidden flex-shrink-0">
               <img
                 src="/logo.png"
                 alt="NKI Logo"
-                className="w-full h-full object-contain filter drop-shadow-[0_2px_8px_rgba(0,0,0,0.5)] group-hover:rotate-6 transition-transform"
+                className="w-full h-full object-contain"
                 onError={(e) => {
                   (e.target as HTMLElement).style.display = 'none';
                 }}
               />
             </div>
-            <div className="flex flex-col">
-                <h1 className="text-lg font-black text-white tracking-tight flex items-center leading-tight">
-                  NKI Studio <span className="text-[10px] font-semibold text-primary-300 ml-1.5 tracking-normal px-1.5 py-0.5 rounded-full bg-primary-500/15 border border-primary-500/30">v4.3</span>
-                  <span className="text-[9px] font-bold text-white/40 ml-2 hidden md:inline tracking-normal font-sans border-l border-white/10 pl-2">NKI Standalone Studio</span>
-                </h1>
-                <span className="text-[8.5px] font-bold text-white/50 uppercase tracking-[0.16em]">Next-gen Kinetic Integration</span>
+            <div className="flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-[#D9232E] inline-block flex-shrink-0" title="Optical Engine Ready" />
+              <h1 className="text-sm font-semibold text-white tracking-tight leading-none">
+                NKI Studio
+              </h1>
+              <span className="text-[11px] font-mono text-primary-400 border-l border-white/10 pl-2 leading-none hidden sm:inline">
+                M4.3
+              </span>
             </div>
           </div>
-          
-          <div className="flex items-center gap-3">
-             <div className="flex gap-1.5 bg-white/5 p-1 rounded-full border border-white/10">
-                {(Object.keys(THEMES) as ThemeKey[]).map((key) => (
-                    <button key={key} onClick={() => setCurrentTheme(key)} className={`w-5 h-5 rounded-full border-2 transition-all ${currentTheme === key ? 'border-white scale-110 shadow-lg' : 'border-transparent opacity-50 hover:opacity-100'}`} style={{ backgroundColor: THEMES[key].colors[500] }} />
-                ))}
-             </div>
-             <nav className="flex bg-white/5 p-1 rounded-xl gap-1 border border-white/10 items-center">
-                <button onClick={() => handleModuleClick('complex_imagen')} className={`px-3 py-1.5 rounded-lg text-[10px] font-black tracking-widest uppercase transition-all ${isComplexImagenGroup ? 'bg-primary-500 text-white shadow-[0_0_12px_rgba(var(--primary-500-rgb),0.4)]' : 'text-white/40 hover:text-white'}`}>{t('nav.complexImagen')}</button>
-                <button onClick={() => handleModuleClick('scenario_director')} className={`px-3 py-1.5 rounded-lg text-[10px] font-black tracking-widest uppercase transition-all ${[AppMode.SCENARIO_EDITOR, AppMode.VEO3_PROPARSE_CREATOR || AppMode.VEO3_PROMPT_CREATOR].includes(activeTab) ? 'bg-rose-500 text-white shadow-[0_0_12px_rgba(244,63,94,0.4)]' : 'text-white/40 hover:text-white'}`}>{t('nav.sceneDirector')}</button>
-                <button 
-                  onClick={() => handleModuleClick('ai_studio')} 
-                  className={`px-3 py-1.5 rounded-lg text-[10px] font-black tracking-widest uppercase transition-all flex items-center gap-1.5 ${
-                    activeTab === AppMode.AI_STUDIO 
-                      ? 'bg-emerald-500 text-black shadow-[0_0_15px_rgba(16,185,129,0.5)] font-bold' 
-                      : 'text-white/40 hover:text-white'
-                  }`}
-                  title="Photo Studio 2026: Chỉnh màu nâng cao & Canva AI"
-                >
-                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21a4 4 0 01-4-4 5 5 0 015-5h2a5 5 0 015 5 4 4 0 01-4 4H7zM7 21h10a4 4 0 004-4 7 7 0 00-7-7h-1" />
-                  </svg>
-                  <span>{t('nav.studio')}</span>
-                </button>
-                <button onClick={() => setIsDarkMode(!isDarkMode)} className={`w-8 h-8 flex items-center justify-center rounded-lg glass-card transition-all ${isDarkMode ? 'text-amber-400' : 'text-slate-600 shadow-inner'}`} title="Chuyển chế độ sáng/tối">
-                    {isDarkMode ? (
-                        <svg className="h-4 w-4" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M10 2a1 1 0 011 1v1a1 1 0 11-2 0V3a1 1 0 011-1zm4 8a4 4 0 11-8 0 4 4 0 018 0zm-.464 4.95l.707.707a1 1 0 001.414-1.414l-.707-.707a1 1 0 00-1.414 1.414zm2.12-10.607a1 1 0 010 1.414l-.706.707a1 1 0 11-1.414-1.414l.707-.707a1 1 0 011.414 0zM17 11a1 1 0 100-2h-1a1 1 0 100 2h1zm-7 4a1 1 0 011 1v1a1 1 0 11-2 0v-1a1 1 0 011-1zM5.05 6.464A1 1 0 106.465 5.05l-.708-.707a1 1 0 00-1.414 1.414l.707.707zm1.414 8.486l-.707.707a1 1 0 01-1.414-1.414l.707-.707a1 1 0 011.414 1.414zM4 11a1 1 0 100-2H3a1 1 0 000 2h1z" clipRule="evenodd" /></svg>
-                    ) : (
-                        <svg className="h-4 w-4" fill="currentColor" viewBox="0 0 20 20"><path d="M17.293 13.293A8 8 0 016.707 2.707a8.001 8.001 0 1010.586 10.586z" /></svg>
-                    )}
-                </button>
-                <div className="w-px h-6 bg-white/10 mx-1"></div>
-                {googleUser && getAccessToken() ? (
-                  <div className="flex items-center gap-1.5 px-2 py-1 bg-emerald-500/10 border border-emerald-500/20 rounded-lg transition-all shadow-[0_0_10px_rgba(16,185,129,0.03)]">
-                    {googleUser.photoURL ? (
-                      <img src={googleUser.photoURL} className="w-3.5 h-3.5 rounded-full border border-emerald-400/50 object-cover" alt="User" referrerPolicy="no-referrer" />
-                    ) : (
-                      <div className="w-3.5 h-3.5 rounded-full bg-emerald-500 text-white flex items-center justify-center text-[7px] font-black">G</div>
-                    )}
-                    <div className="flex flex-col items-start leading-none gap-0.5">
-                      <span className="text-[7.5px] font-black text-emerald-400 uppercase tracking-wider leading-none">Drive Ready</span>
-                      <button onClick={logout} className="text-[6.5px] font-bold text-white/30 hover:text-red-400 uppercase tracking-wider leading-none transition-colors">Disconnect</button>
-                    </div>
-                  </div>
-                ) : isDriveAutoConnectEnabled() ? (
-                  <button 
-                    onClick={handleConnectGoogleDrive} 
-                    className="px-2.5 py-1 bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 rounded-lg text-[8.5px] font-black tracking-widest uppercase transition-all flex items-center gap-1.5 shadow-[0_0_12px_rgba(245,158,11,0.25)] animate-pulse"
-                    title="Phiên Google Drive cần nối lại - Bấm 1-Click để nối lại ngay tức thì!"
-                  >
-                    <svg className="h-2.5 w-2.5 text-amber-300" viewBox="0 0 24 24" fill="currentColor">
-                      <path d="M13 10V3L4 14h7v7l9-11h-7z" />
-                    </svg>
-                    <span>1-Click Nối Drive</span>
-                  </button>
-                ) : (
-                  <button onClick={handleConnectGoogleDrive} className="px-2 py-1 hover:bg-emerald-500/10 hover:text-emerald-400 border rounded-lg text-[8.5px] font-black tracking-widest uppercase transition-all flex items-center gap-1 bg-white/5 text-white/50 border-white/10 hover:border-emerald-500/20">
-                    <svg className="h-2.5 w-2.5" viewBox="0 0 24 24" fill="currentColor">
-                      <polygon points="12,2 2,22 22,22" fill="none" stroke="currentColor" strokeWidth={2.5} />
-                    </svg>
-                    Drive
-                  </button>
-                )}
-                {googleUser && getAccessToken() && (
-                  <button
-                    onClick={() => handleSyncCloudVault(false)}
-                    disabled={isCloudVaultSyncing}
-                    className={`px-2 py-1 border rounded-lg text-[8.5px] font-black tracking-widest uppercase transition-all flex items-center gap-1 ${
-                      isCloudVaultSyncing
-                        ? 'bg-primary-500/20 text-primary-300 border-primary-500/40 animate-pulse'
-                        : 'bg-white/5 hover:bg-primary-500/10 text-white/60 hover:text-primary-300 border-white/10 hover:border-primary-500/30'
-                    }`}
-                    title="Đồng bộ 2 chiều toàn bộ Kho Prompt, Gallery và Lịch Sử với Google Drive"
-                  >
-                    {isCloudVaultSyncing ? (
-                      <>
-                        <svg className="animate-spin h-2.5 w-2.5 text-primary-400" fill="none" viewBox="0 0 24 24">
-                          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                        </svg>
-                        <span>Đang Sync...</span>
-                      </>
-                    ) : (
-                      <>
-                        <svg className="h-2.5 w-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5}>
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 00-9.78 2.096A4.001 4.001 0 003 15z" />
-                        </svg>
-                        <span>Sync Vault</span>
-                      </>
-                    )}
-                  </button>
-                )}
-                <button
-                  onClick={() => setIsQueueDrawerOpen(true)}
-                  className={`px-2 py-1 border rounded-lg text-[8.5px] font-black tracking-widest uppercase transition-all flex items-center gap-1 ${
-                    isCoolingActive
-                      ? 'bg-cyan-500/20 text-cyan-300 border-cyan-400/40 animate-pulse'
-                      : 'bg-white/5 text-white/60 border-white/10 hover:border-primary-500/30 hover:text-primary-300'
-                  }`}
-                  title="Xem hàng đợi tạo ảnh và làm mát"
-                >
-                  <svg className="h-2.5 w-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
-                  </svg>
-                  Queue
-                </button>
-                <button
-                  onClick={() => setIsApiKeyModalOpen(true)}
-                  className={`px-2 py-1 border rounded-lg text-[8.5px] font-black tracking-widest uppercase transition-all flex items-center gap-1 ${
-                    hasApiKey
-                      ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30 hover:bg-emerald-500/20 shadow-[0_0_10px_rgba(16,185,129,0.15)]'
-                      : 'bg-amber-500/20 text-amber-300 border-amber-400/50 hover:bg-amber-500/30 animate-pulse shadow-[0_0_15px_rgba(245,158,11,0.3)]'
-                  }`}
-                  title={hasApiKey ? "Cấu hình Google Gemini API Key (Đang hoạt động)" : "Chưa có API Key - Nhấp để cài đặt"}
-                >
-                  <svg className="h-2.5 w-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
-                  </svg>
-                  <span>{hasApiKey ? 'Gemini API' : 'Nhập Key'}</span>
-                </button>
-                {/* Apple visionOS Quick Language Switcher Dropdown */}
-                <div className="relative" ref={langMenuRef}>
-                  <button
-                    onClick={() => setIsLangMenuOpen(!isLangMenuOpen)}
-                    className="px-2 py-1 border rounded-lg text-[8.5px] font-black tracking-wider uppercase transition-all flex items-center gap-1.5 bg-white/5 hover:bg-white/10 text-white/90 border-white/10 hover:border-white/20 backdrop-blur-xl shadow-sm active:scale-95"
-                    title={t('settings.lang.title')}
-                  >
-                    <span className="text-[11px] leading-none">{currentLanguageInfo.flag}</span>
-                    <span className="font-bold tracking-normal">{currentLanguageInfo.code.toUpperCase()}</span>
-                    <svg className={`w-2 h-2 text-white/60 transition-transform ${isLangMenuOpen ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M19 9l-7 7-7-7" />
-                    </svg>
-                  </button>
 
-                  {isLangMenuOpen && (
-                    <div className="absolute right-0 mt-2 w-52 bg-slate-900/95 backdrop-blur-3xl border border-white/20 rounded-2xl p-2 shadow-[0_25px_60px_rgba(0,0,0,0.7),inset_0_1px_1px_rgba(255,255,255,0.25)] z-50 animate-in fade-in zoom-in-95 duration-150 flex flex-col gap-1">
-                      <div className="px-2 py-1 text-[8.5px] font-black tracking-widest uppercase text-white/40 border-b border-white/10 flex items-center justify-between">
-                        <span>{t('settings.tab.language')}</span>
-                        <svg className="w-3 h-3 text-white/50" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9" />
-                        </svg>
-                      </div>
-                      {SUPPORTED_LANGUAGES.map((langItem) => {
-                        const isActive = lang === langItem.code;
-                        return (
-                          <button
-                            key={langItem.code}
-                            onClick={() => {
-                              setLanguage(langItem.code);
-                              setIsLangMenuOpen(false);
-                            }}
-                            className={`w-full px-2.5 py-1.5 rounded-xl text-left transition-all flex items-center justify-between text-xs ${
-                              isActive
-                                ? 'bg-primary-500/25 text-white font-bold border border-primary-500/40 shadow-[0_0_14px_rgba(var(--primary-500-rgb),0.35)]'
-                                : 'text-white/70 hover:text-white hover:bg-white/10 border border-transparent'
-                            }`}
-                          >
-                            <div className="flex items-center gap-2">
-                              <span className="text-sm leading-none">{langItem.flag}</span>
-                              <div className="flex flex-col leading-tight">
-                                <span className="text-[11px] font-medium text-white">{langItem.nativeName}</span>
-                                <span className="text-[8px] text-white/40">{langItem.name}</span>
-                              </div>
-                            </div>
-                            {isActive && (
-                              <span className="text-primary-400 font-black text-xs">✓</span>
-                            )}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
+          {/* Center: Unified Monochrome & Brass Workspace Switcher */}
+          <nav className="flex items-center bg-[#141417] p-0.5 rounded-lg border border-white/[0.08] gap-0.5 overflow-x-auto no-scrollbar">
+            <button
+              onClick={() => handleModuleClick('complex_imagen')}
+              className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap ${
+                isComplexImagenGroup
+                  ? 'bg-[#202025] text-primary-300 border border-primary-500/30'
+                  : 'text-zinc-400 hover:text-zinc-100 border border-transparent'
+              }`}
+            >
+              {t('nav.complexImagen')}
+            </button>
+            <button
+              onClick={() => handleModuleClick('ai_studio')}
+              className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors flex items-center gap-1.5 whitespace-nowrap ${
+                activeTab === AppMode.AI_STUDIO
+                  ? 'bg-[#202025] text-primary-300 border border-primary-500/30'
+                  : 'text-zinc-400 hover:text-zinc-100 border border-transparent'
+              }`}
+              title="Darkroom & Photo Studio"
+            >
+              <span>{t('nav.studio')}</span>
+            </button>
+            <button
+              onClick={() => handleModuleClick('scenario_director')}
+              className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap ${
+                [AppMode.SCENARIO_EDITOR, AppMode.VEO3_PROMPT_CREATOR].includes(activeTab)
+                  ? 'bg-[#202025] text-primary-300 border border-primary-500/30'
+                  : 'text-zinc-400 hover:text-zinc-100 border border-transparent'
+              }`}
+            >
+              {t('nav.sceneDirector')}
+            </button>
+            <button
+              onClick={() => handleModuleClick('library')}
+              className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap ${
+                activeTab === AppMode.GALLERY
+                  ? 'bg-[#202025] text-primary-300 border border-primary-500/30'
+                  : 'text-zinc-400 hover:text-zinc-100 border border-transparent'
+              }`}
+            >
+              {t('nav.gallery')}
+            </button>
+            <button
+              onClick={() => handleModuleClick('history')}
+              className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap ${
+                activeTab === AppMode.LOGS
+                  ? 'bg-[#202025] text-primary-300 border border-primary-500/30'
+                  : 'text-zinc-400 hover:text-zinc-100 border border-transparent'
+              }`}
+            >
+              {t('nav.history')}
+            </button>
+          </nav>
+
+          {/* Right: Quiet Precision Instrument Cluster */}
+          <div className="flex items-center gap-1.5">
+            {/* 13 Studio Tools Command Trigger */}
+            <button
+              type="button"
+              onClick={() => setIsStudioToolsOpen(true)}
+              className="px-2.5 py-1.5 rounded-md bg-[#16161A] hover:bg-[#1F1F24] border border-white/10 hover:border-primary-400/40 text-xs text-zinc-200 flex items-center gap-2 transition-colors"
+              title="Mở bảng 13 Công cụ AI Studio (Ctrl+K)"
+            >
+              <span className="hidden md:inline font-medium">Công cụ</span>
+              <span className="text-[10px] font-mono text-primary-400 bg-black/40 px-1.5 py-0.5 rounded border border-white/[0.06]">⌘K</span>
+            </button>
+
+            {/* Google Drive Compact Instrument */}
+            {googleUser && getAccessToken() ? (
+              <div className="flex items-center gap-1 bg-[#16161A] border border-white/10 rounded-md px-2 py-1">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" title={`Google Drive: ${googleUser.email || googleUser.displayName || 'Connected'}`} />
+                <button
+                  onClick={() => handleSyncCloudVault(false)}
+                  disabled={isCloudVaultSyncing}
+                  className="text-[11px] font-mono text-zinc-300 hover:text-primary-300 px-1 transition-colors"
+                  title="Đồng bộ 2 chiều Cloud Vault với Google Drive"
+                >
+                  {isCloudVaultSyncing ? 'Sync...' : 'Drive'}
+                </button>
+                <button
+                  onClick={logout}
+                  className="text-[10px] text-zinc-500 hover:text-red-400 pl-1 border-l border-white/10 transition-colors"
+                  title="Ngắt kết nối Google Drive"
+                >
+                  ✕
+                </button>
+              </div>
+            ) : (
+              <button
+                onClick={handleConnectGoogleDrive}
+                className="px-2.5 py-1.5 rounded-md bg-[#16161A] hover:bg-[#1F1F24] border border-white/10 text-[11px] font-mono text-zinc-400 hover:text-zinc-100 flex items-center gap-1.5 transition-colors"
+                title={isDriveAutoConnectEnabled() ? '1-Click nối lại phiên Google Drive' : 'Kết nối Google Drive'}
+              >
+                <span className={`w-1.5 h-1.5 rounded-full ${isDriveAutoConnectEnabled() ? 'bg-primary-400' : 'bg-zinc-600'}`} />
+                <span>Drive</span>
+              </button>
+            )}
+
+            {/* Gemini API Key Status */}
+            <button
+              onClick={() => setIsApiKeyModalOpen(true)}
+              className="px-2.5 py-1.5 rounded-md bg-[#16161A] hover:bg-[#1F1F24] border border-white/10 text-[11px] font-mono text-zinc-300 hover:text-white flex items-center gap-1.5 transition-colors"
+              title={hasApiKey ? 'Google Gemini API Key đã sẵn sàng' : 'Chưa có Gemini API Key - Nhấp để nhập'}
+            >
+              <span className={`w-1.5 h-1.5 rounded-full ${hasApiKey ? 'bg-emerald-400' : 'bg-[#D9232E]'}`} />
+              <span>{hasApiKey ? 'API' : 'Key'}</span>
+            </button>
+
+            {/* Queue Drawer Trigger */}
+            <button
+              onClick={() => setIsQueueDrawerOpen(true)}
+              className={`p-1.5 rounded-md border transition-colors ${
+                isCoolingActive
+                  ? 'bg-primary-500/15 text-primary-300 border-primary-500/40'
+                  : 'bg-[#16161A] hover:bg-[#1F1F24] text-zinc-400 hover:text-zinc-100 border-white/10'
+              }`}
+              title="Hàng đợi tác vụ & trạng thái làm mát"
+            >
+              <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h10" />
+              </svg>
+            </button>
+
+            {/* Light / Dark Optical Mode */}
+            <button
+              onClick={() => setIsDarkMode(!isDarkMode)}
+              className="p-1.5 rounded-md bg-[#16161A] hover:bg-[#1F1F24] border border-white/10 text-zinc-400 hover:text-primary-300 transition-colors"
+              title="Chuyển chế độ Phòng tối (Darkroom) / Phòng sáng (Atelier)"
+            >
+              {isDarkMode ? (
+                <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+                  <circle cx="12" cy="12" r="4" />
+                  <path strokeLinecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41" />
+                </svg>
+              ) : (
+                <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" />
+                </svg>
+              )}
+            </button>
+
+            {/* Compact Monospace Language Selector */}
+            <div className="relative" ref={langMenuRef}>
+              <button
+                onClick={() => setIsLangMenuOpen(!isLangMenuOpen)}
+                className="px-2 py-1.5 rounded-md bg-[#16161A] hover:bg-[#1F1F24] border border-white/10 text-[11px] font-mono text-zinc-400 hover:text-zinc-100 transition-colors"
+                title={t('settings.lang.title')}
+              >
+                {currentLanguageInfo.code.toUpperCase()}
+              </button>
+
+              {isLangMenuOpen && (
+                <div className="absolute right-0 mt-1.5 w-44 bg-[#141417] border border-white/10 rounded-lg p-1.5 shadow-2xl z-50 flex flex-col gap-0.5">
+                  {SUPPORTED_LANGUAGES.map((langItem) => {
+                    const isActive = lang === langItem.code;
+                    return (
+                      <button
+                        key={langItem.code}
+                        onClick={() => {
+                          setLanguage(langItem.code);
+                          setIsLangMenuOpen(false);
+                        }}
+                        className={`w-full px-2.5 py-1.5 rounded-md text-left transition-colors flex items-center justify-between text-xs ${
+                          isActive
+                            ? 'bg-primary-500/15 text-primary-300 font-medium'
+                            : 'text-zinc-400 hover:text-white hover:bg-white/5'
+                        }`}
+                      >
+                        <span>{langItem.nativeName}</span>
+                        <span className="text-[10px] font-mono uppercase opacity-60">{langItem.code}</span>
+                      </button>
+                    );
+                  })}
                 </div>
+              )}
+            </div>
 
-                <button
-                  onClick={() => setIsSettingsOpen(true)}
-                  className="px-2 py-1 border rounded-lg text-[8.5px] font-black tracking-widest uppercase transition-all flex items-center gap-1 bg-white/5 text-white/60 border-white/10 hover:border-primary-500/30 hover:text-primary-300"
-                  title="Cài đặt thư mục lưu mặc định, Google Drive và Gallery"
-                >
-                  <svg className="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-                    <circle cx="12" cy="12" r="3" />
-                  </svg>
-                  <span>{t('nav.settings')}</span>
-                </button>
-                <div className="w-px h-6 bg-white/10 mx-1"></div>
-                <button onClick={() => handleModuleClick('library')} className={`px-3 py-1.5 rounded-lg text-[10px] font-black tracking-widest uppercase transition-all ${activeTab === AppMode.GALLERY ? 'bg-indigo-500 text-white shadow-[0_0_12px_rgba(99,102,241,0.4)]' : 'text-white/40 hover:text-white'}`}>{t('nav.gallery')}</button>
-                <button onClick={() => handleModuleClick('history')} className={`px-3 py-1.5 rounded-lg text-[10px] font-black tracking-widest uppercase transition-all ${activeTab === AppMode.LOGS ? 'bg-primary-500 text-white shadow-[0_0_12px_rgba(var(--primary-500-rgb),0.4)]' : 'text-white/40 hover:text-white'}`}>{t('nav.history')}</button>
-             </nav>
+            {/* Settings Trigger */}
+            <button
+              onClick={() => setIsSettingsOpen(true)}
+              className="p-1.5 rounded-md bg-[#16161A] hover:bg-[#1F1F24] border border-white/10 text-zinc-400 hover:text-zinc-100 transition-colors"
+              title={t('nav.settings')}
+            >
+              <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
+            </button>
           </div>
         </div>
       </header>
 
 
-      {/* Consolidated Top Sub-Bar: Sub-Navigation Dock + Realtime Rate Limit */}
-      <div className="flex-none w-full border-b border-white/5 bg-black/25 backdrop-blur-xl px-4 lg:px-6 py-2 z-30">
+      {/* Precision Secondary Instrument Bar: Sub-Mode Selector + Telemetry */}
+      <div className="flex-none w-full border-b border-white/[0.06] bg-[#0D0D0F]/90 px-4 lg:px-6 py-1.5 z-30">
         <div className="max-w-[1720px] mx-auto flex flex-wrap items-center justify-between gap-3">
-          {/* Sub Navigation Dock for Complex Imagen */}
+          {/* Sub Navigation Strip for Complex Imagen */}
           {isComplexImagenGroup && (
-            <div className="flex items-center gap-2 flex-wrap">
-              <div className="bg-white/[0.03] p-1 rounded-2xl inline-flex border border-white/10 gap-1 backdrop-blur-xl shadow-inner">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <div className="inline-flex items-center gap-0.5 bg-[#131316] p-0.5 rounded-lg border border-white/[0.07] overflow-x-auto no-scrollbar">
                 {[ 
                   { id: AppMode.IMG_TO_JSON, label: t('subnav.analysis') }, 
                   { id: AppMode.JSON_CONVERTER, label: t('subnav.converter') }, 
@@ -6535,16 +6733,15 @@ const App: React.FC = () => {
                   { id: AppMode.POSE_VARIANTS, label: t('subnav.pose') }, 
                   { id: AppMode.COMPOSE_IMAGE, label: t('subnav.compose') },
                   { id: AppMode.REFERENCE_CREATION, label: t('subnav.reference') },
-                  { id: AppMode.UPSCALE_IMAGE, label: t('subnav.upscale') },
-                  { id: AppMode.AI_STUDIO, label: t('subnav.studio') }
+                  { id: AppMode.UPSCALE_IMAGE, label: t('subnav.upscale') }
                 ].map(sub => (
                   <button 
                     key={sub.id} 
                     onClick={() => setActiveTab(sub.id)} 
-                    className={`px-3.5 py-1.5 rounded-xl text-[10px] font-black tracking-wider uppercase transition-all flex items-center gap-1.5 ${
+                    className={`px-3 py-1 rounded-md text-xs font-medium transition-colors flex items-center gap-1.5 whitespace-nowrap ${
                       activeTab === sub.id 
-                        ? 'bg-primary-500/20 text-primary-300 border border-primary-500/40 shadow-[0_0_15px_rgba(var(--primary-500-rgb),0.25)] font-bold' 
-                        : 'text-white/40 hover:text-white/90 hover:bg-white/5'
+                        ? 'bg-[#1F1F24] text-primary-300 border border-primary-500/30' 
+                        : 'text-zinc-400 hover:text-zinc-200 border border-transparent'
                     }`}
                   >
                     <span>{renderSubnavIcon(sub.id)}</span>
@@ -6557,11 +6754,11 @@ const App: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleQuickCleanCurrentTabPrompt}
-                  className="px-3.5 py-1.5 rounded-xl text-[10px] font-black tracking-wider uppercase transition-all flex items-center gap-1.5 bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 active:scale-95 shadow-[0_0_12px_rgba(244,63,94,0.15)] animate-in fade-in"
+                  className="px-2.5 py-1 rounded-md text-xs font-medium transition-colors flex items-center gap-1.5 bg-[#151518] hover:bg-[#1E1E23] text-zinc-400 hover:text-zinc-100 border border-white/[0.08]"
                   title={t('prompt.cleanTooltip')}
                 >
-                  <svg className="w-3 h-3 text-rose-300" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                  <svg className="w-3 h-3 opacity-70" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
                   </svg>
                   <span>{t('prompt.clean')}</span>
                 </button>
@@ -6569,9 +6766,9 @@ const App: React.FC = () => {
             </div>
           )}
 
-          {/* Sub Navigation Dock for Scenario Director */}
+          {/* Sub Navigation Strip for Scenario Director */}
           {(activeTab === AppMode.SCENARIO_EDITOR || activeTab === AppMode.VEO3_PROMPT_CREATOR) && (
-            <div className="bg-white/[0.03] p-1 rounded-2xl inline-flex border border-white/10 gap-1 backdrop-blur-xl shadow-inner">
+            <div className="inline-flex items-center gap-0.5 bg-[#131316] p-0.5 rounded-lg border border-white/[0.07]">
               {[ 
                 { id: AppMode.SCENARIO_EDITOR, label: t('subnav.scripting') }, 
                 { id: AppMode.VEO3_PROMPT_CREATOR, label: t('subnav.veo3') } 
@@ -6579,10 +6776,10 @@ const App: React.FC = () => {
                 <button 
                   key={sub.id} 
                   onClick={() => setActiveTab(sub.id)} 
-                  className={`px-4 py-1.5 rounded-xl text-[10px] font-black tracking-wider uppercase transition-all flex items-center gap-1.5 ${
+                  className={`px-3.5 py-1 rounded-md text-xs font-medium transition-colors flex items-center gap-1.5 ${
                     activeTab === sub.id 
-                      ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40 shadow-[0_0_15px_rgba(244,63,94,0.3)] font-bold' 
-                      : 'text-white/40 hover:text-white/90 hover:bg-white/5'
+                      ? 'bg-[#1F1F24] text-primary-300 border border-primary-500/30' 
+                      : 'text-zinc-400 hover:text-zinc-200 border border-transparent'
                   }`}
                 >
                   <span>{renderSubnavIcon(sub.id)}</span>
@@ -6593,16 +6790,16 @@ const App: React.FC = () => {
           )}
 
           {activeTab === AppMode.GALLERY && (
-            <div className="text-xs font-black uppercase tracking-wider text-indigo-400 flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-indigo-500 animate-pulse"></span>
-              <span>Visual Archive & Drive Vault</span>
+            <div className="text-xs font-mono text-zinc-400 flex items-center gap-2">
+              <span className="w-1.5 h-1.5 rounded-full bg-primary-400"></span>
+              <span>ARCHIVE · CLOUD VAULT</span>
             </div>
           )}
 
           {activeTab === AppMode.LOGS && (
-            <div className="text-xs font-black uppercase tracking-wider text-primary-400 flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-primary-500 animate-pulse"></span>
-              <span>Neuro Synthesis History & Telemetry</span>
+            <div className="text-xs font-mono text-zinc-400 flex items-center gap-2">
+              <span className="w-1.5 h-1.5 rounded-full bg-primary-400"></span>
+              <span>PROMPT VAULT & TELEMETRY</span>
             </div>
           )}
 
@@ -6653,12 +6850,12 @@ const App: React.FC = () => {
                       <div className="flex items-start justify-between gap-4">
                         <div>
                           <div className="flex items-center gap-2">
-                            <h2 className="text-2xl font-black text-white tracking-tight">{t('analysis.title', 'Image Analysis')}</h2>
-                            <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-primary-500/15 text-primary-300 border border-primary-500/30">
-                              Forensic Vision
+                            <h2 className="text-lg font-semibold text-white tracking-tight">{t('analysis.title', 'Image Analysis')}</h2>
+                            <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#1A1A1E] text-primary-300 border border-white/10">
+                              OPTICAL PARSER
                             </span>
                           </div>
-                          <p className="text-xs text-white/50 mt-1">{t('analysis.desc', 'Dịch ngược phong cách, ánh sáng, góc máy và bố cục ảnh thành prompt JSON cấu trúc.')}</p>
+                          <p className="text-xs text-zinc-400 mt-1">{t('analysis.desc', 'Dịch ngược phong cách, ánh sáng, góc máy và bố cục ảnh thành prompt JSON cấu trúc.')}</p>
                         </div>
                       </div>
                       
@@ -6727,14 +6924,10 @@ const App: React.FC = () => {
 
                     {/* Right Column: Sticky Extracted Structure */}
                     <div className="lg:col-span-7 lg:sticky lg:top-24 glass-card p-6 lg:p-7 border border-white/10 shadow-2xl flex flex-col space-y-4 min-h-[460px]">
-                        <div className="flex justify-between items-center pb-2 border-b border-white/5">
+                        <div className="flex justify-between items-center pb-2.5 border-b border-white/[0.06]">
                             <div className="flex items-center gap-2">
-                              <div className="flex items-center gap-1.5">
-                                <span className="w-2.5 h-2.5 rounded-full bg-red-500/60 inline-block"></span>
-                                <span className="w-2.5 h-2.5 rounded-full bg-amber-500/60 inline-block"></span>
-                                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500/60 inline-block"></span>
-                              </div>
-                              <h3 className="text-xs font-black uppercase text-white/70 tracking-widest ml-2">{t('analysis.resultTitle', 'Forensic Prompt (Structural JSON)')}</h3>
+                              <span className="w-1.5 h-1.5 rounded-full bg-primary-400 inline-block"></span>
+                              <h3 className="text-xs font-mono uppercase text-zinc-300 tracking-wider">{t('analysis.resultTitle', 'Structured Prompt JSON')}</h3>
                             </div>
                             <div className="flex items-center gap-2">
                               {(jsonResult || uploadedImage || imageURLInput || refinePrompt) && (
@@ -7046,193 +7239,52 @@ const App: React.FC = () => {
                                     </div>
                                 </div>
 
-                                {/* Next-Gen Breakthrough Suite Ribbon (v4.3 / v5.0) */}
-                                <div className="p-2 rounded-2xl bg-gradient-to-r from-slate-900/90 via-slate-950/90 to-slate-900/90 border border-white/10 shadow-lg backdrop-blur-xl flex flex-col gap-2">
-                                    <div className="flex items-center justify-between px-1">
-                                        <div className="flex items-center gap-1.5">
-                                            <span className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse" />
-                                            <span className="text-[10px] font-black text-cyan-300 uppercase tracking-widest">
-                                                NEXT-GEN BREAKTHROUGH SUITE
-                                            </span>
-                                            <span className="text-[9px] px-1.5 py-0.2 rounded-full bg-cyan-500/10 text-cyan-400/80 border border-cyan-500/20 font-mono">
-                                                visionOS
-                                            </span>
-                                        </div>
-                                        <span className="text-[9px] text-white/30 hidden sm:inline">
-                                            13 Bộ Công Cụ Đột Phá Thế Hệ Mới (v4.3 Pro)
-                                        </span>
-                                    </div>
-
-                                    <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 lg:grid-cols-13 gap-1.5 w-full">
-                                        {/* 1. Virtual 3D Gaffer & Generative Relighting */}
-                                        <button
-                                            type="button"
-                                            onClick={() => setIsRelightingOpen(true)}
-                                            className="w-full text-[10px] text-zinc-300 hover:text-white font-medium flex items-center justify-center gap-1.5 transition-all bg-white/[0.04] hover:bg-white/[0.08] px-2 py-2 rounded-xl border border-white/10 hover:border-white/20 active:scale-95 shadow-sm group"
-                                            title="Virtual 3D Gaffer & Relighting: Hắt sáng 3D trực quan và tái tạo ánh sáng điện ảnh"
-                                        >
-                                            <svg className="w-3.5 h-3.5 opacity-70 group-hover:opacity-100 transition-opacity flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
-                                            </svg>
-                                            <span className="truncate">3D Relight</span>
-                                        </button>
-
-                                        {/* 2. AI Voice Director */}
-                                        <button
-                                            type="button"
-                                            onClick={() => setIsVoiceDirectorOpen(true)}
-                                            className="w-full text-[10px] text-zinc-300 hover:text-white font-medium flex items-center justify-center gap-1.5 transition-all bg-white/[0.04] hover:bg-white/[0.08] px-2 py-2 rounded-xl border border-white/10 hover:border-white/20 active:scale-95 shadow-sm group"
-                                            title="AI Voice Director: Chỉ đạo đạo diễn prompt bằng giọng nói tự nhiên Tiếng Việt/English"
-                                        >
-                                            <svg className="w-3.5 h-3.5 opacity-70 group-hover:opacity-100 transition-opacity flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z" />
-                                            </svg>
-                                            <span className="truncate">Voice Director</span>
-                                        </button>
-
-                                        {/* 3. Apple Vision Pro Spatial 3D Converter */}
-                                        <button
-                                            type="button"
-                                            onClick={() => setIsSpatial3DOpen(true)}
-                                            className="w-full text-[10px] text-zinc-300 hover:text-white font-medium flex items-center justify-center gap-1.5 transition-all bg-white/[0.04] hover:bg-white/[0.08] px-2 py-2 rounded-xl border border-white/10 hover:border-white/20 active:scale-95 shadow-sm group"
-                                            title="Apple Vision Pro Spatial 3D Converter: Tạo hiệu ứng nghiêng Parallax, Stereo SBS & Kính 3D"
-                                        >
-                                            <svg className="w-3.5 h-3.5 opacity-70 group-hover:opacity-100 transition-opacity flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
-                                            </svg>
-                                            <span className="truncate">Spatial 3D</span>
-                                        </button>
-
-                                        {/* 4. Neural Aesthetic DNA Blender */}
-                                        <button
-                                            type="button"
-                                            onClick={() => setIsDnaBlenderOpen(true)}
-                                            className="w-full text-[10px] text-zinc-300 hover:text-white font-medium flex items-center justify-center gap-1.5 transition-all bg-white/[0.04] hover:bg-white/[0.08] px-2 py-2 rounded-xl border border-white/10 hover:border-white/20 active:scale-95 shadow-sm group"
-                                            title="Neural Aesthetic DNA Blender: Lai tạo 4 nhánh gen Màu sắc, Quang học, Chất liệu & Trường phái"
-                                        >
-                                            <svg className="w-3.5 h-3.5 opacity-70 group-hover:opacity-100 transition-opacity flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4" />
-                                            </svg>
-                                            <span className="truncate">DNA Blender</span>
-                                        </button>
-
-                                        {/* 5. Infinite Multiverse Node Graph */}
-                                        <button
-                                            type="button"
-                                            onClick={() => setIsNodeGraphOpen(true)}
-                                            className="w-full text-[10px] text-zinc-300 hover:text-white font-medium flex items-center justify-center gap-1.5 transition-all bg-white/[0.04] hover:bg-white/[0.08] px-2 py-2 rounded-xl border border-white/10 hover:border-white/20 active:scale-95 shadow-sm group"
-                                            title="Infinite Multiverse Node Graph: Sơ đồ canvas phân nhánh đa vũ trụ sáng tạo"
-                                        >
-                                            <svg className="w-3.5 h-3.5 opacity-70 group-hover:opacity-100 transition-opacity flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z" />
-                                            </svg>
-                                            <span className="truncate">Node Graph</span>
-                                        </button>
-
-                                        {/* 6. One-Click Talking Character & Emotional Lip-Sync */}
-                                        <button
-                                            type="button"
-                                            onClick={() => setIsTalkingActorOpen(true)}
-                                            className="w-full text-[10px] text-zinc-300 hover:text-white font-medium flex items-center justify-center gap-1.5 transition-all bg-white/[0.04] hover:bg-white/[0.08] px-2 py-2 rounded-xl border border-white/10 hover:border-white/20 active:scale-95 shadow-sm group"
-                                            title="One-Click Talking Character & Emotional Lip-Sync: Chuyển đổi chân dung thành video nói chuyện Veo 3"
-                                        >
-                                            <svg className="w-3.5 h-3.5 opacity-70 group-hover:opacity-100 transition-opacity flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
-                                            </svg>
-                                            <span className="truncate">Talking Actor</span>
-                                        </button>
-
-                                        {/* 7. Local Inpainting & Magic Brush */}
+                                {/* Compact Leica Optical Quick-Access Bar (Replaces cluttered 13-button grid) */}
+                                <div className="px-2.5 py-2 rounded-lg bg-[#0E0E11] border border-white/[0.07] flex flex-wrap items-center justify-between gap-2">
+                                    <div className="flex items-center gap-1.5 flex-wrap">
                                         <button
                                             type="button"
                                             onClick={() => handleOpenInpainting()}
-                                            className="w-full text-[10px] text-zinc-300 hover:text-white font-medium flex items-center justify-center gap-1.5 transition-all bg-white/[0.04] hover:bg-white/[0.08] px-2 py-2 rounded-xl border border-white/10 hover:border-white/20 active:scale-95 shadow-sm group"
-                                            title="Local Inpainting & Magic Brush: Tô mask sửa cục bộ bàn tay 5 ngón, đổi trang phục, xóa vật thể thừa"
+                                            className="text-xs text-zinc-300 hover:text-white px-2.5 py-1 rounded-md bg-[#17171B] hover:bg-[#202026] border border-white/[0.08] transition-colors flex items-center gap-1.5"
+                                            title="Local Inpainting & Magic Brush: Tô mask sửa cục bộ"
                                         >
-                                            <svg className="w-3.5 h-3.5 opacity-70 group-hover:opacity-100 transition-opacity flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
-                                            </svg>
-                                            <span className="truncate">Cọ Sửa AI</span>
+                                            <span>Cọ Sửa AI</span>
                                         </button>
-
-                                        {/* 8. Virtual Try-On 2.0 Studio */}
+                                        <button
+                                            type="button"
+                                            onClick={() => setIsRelightingOpen(true)}
+                                            className="text-xs text-zinc-300 hover:text-white px-2.5 py-1 rounded-md bg-[#17171B] hover:bg-[#202026] border border-white/[0.08] transition-colors flex items-center gap-1.5"
+                                            title="Virtual 3D Gaffer & Relighting"
+                                        >
+                                            <span>3D Relight</span>
+                                        </button>
                                         <button
                                             type="button"
                                             onClick={() => handleOpenVirtualTryOn()}
-                                            className="w-full text-[10px] text-zinc-300 hover:text-white font-medium flex items-center justify-center gap-1.5 transition-all bg-white/[0.04] hover:bg-white/[0.08] px-2 py-2 rounded-xl border border-white/10 hover:border-white/20 active:scale-95 shadow-sm group"
-                                            title="Virtual Try-On 2.0: Thử đồ trực tiếp từ ảnh sản phẩm flat-lay lên người mẫu"
+                                            className="text-xs text-zinc-300 hover:text-white px-2.5 py-1 rounded-md bg-[#17171B] hover:bg-[#202026] border border-white/[0.08] transition-colors flex items-center gap-1.5"
+                                            title="Virtual Try-On 2.0"
                                         >
-                                            <svg className="w-3.5 h-3.5 opacity-70 group-hover:opacity-100 transition-opacity flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                                            </svg>
-                                            <span className="truncate">Thử Đồ 2.0</span>
+                                            <span>Thử Đồ 2.0</span>
                                         </button>
-
-                                        {/* 9. Character Sheet 360° Studio */}
-                                        <button
-                                            type="button"
-                                            onClick={() => handleOpenCharacterTurnaround()}
-                                            className="w-full text-[10px] text-zinc-300 hover:text-white font-medium flex items-center justify-center gap-1.5 transition-all bg-white/[0.04] hover:bg-white/[0.08] px-2 py-2 rounded-xl border border-white/10 hover:border-white/20 active:scale-95 shadow-sm group"
-                                            title="Character Turnaround 360°: Tạo bộ xoay 8 hướng chuẩn VFX/Game/Anime từ 1 nhân vật duy nhất"
-                                        >
-                                            <svg className="w-3.5 h-3.5 opacity-70 group-hover:opacity-100 transition-opacity flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                                            </svg>
-                                            <span className="truncate">Xoay 360°</span>
-                                        </button>
-
-                                        {/* 10. Biometric Morph Studio - Aging & Emotion */}
-                                        <button
-                                            type="button"
-                                            onClick={() => handleOpenBiometricMorph()}
-                                            className="w-full text-[10px] text-zinc-300 hover:text-white font-medium flex items-center justify-center gap-1.5 transition-all bg-white/[0.04] hover:bg-white/[0.08] px-2 py-2 rounded-xl border border-white/10 hover:border-white/20 active:scale-95 shadow-sm group"
-                                            title="Biometric Morph Studio: Thanh trượt tuổi tác 18-70 và 6 biểu cảm cảm xúc vi mô"
-                                        >
-                                            <svg className="w-3.5 h-3.5 opacity-70 group-hover:opacity-100 transition-opacity flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                                            </svg>
-                                            <span className="truncate">Tuổi & Cảm Xúc</span>
-                                        </button>
-
-                                        {/* 11. Cinematic Storyboard & Veo 3 Motion Director */}
                                         <button
                                             type="button"
                                             onClick={() => handleOpenStoryboard()}
-                                            className="w-full text-[10px] text-zinc-300 hover:text-white font-medium flex items-center justify-center gap-1.5 transition-all bg-white/[0.04] hover:bg-white/[0.08] px-2 py-2 rounded-xl border border-white/10 hover:border-white/20 active:scale-95 shadow-sm group"
-                                            title="Cinematic Storyboard & Veo 3: Phân cảnh 4 Hồi điện ảnh & Vector chuyển động camera cho Google Veo 3 / Sora"
+                                            className="text-xs text-zinc-300 hover:text-white px-2.5 py-1 rounded-md bg-[#17171B] hover:bg-[#202026] border border-white/[0.08] transition-colors hidden sm:flex items-center gap-1.5"
+                                            title="Cinematic Storyboard & Veo 3"
                                         >
-                                            <svg className="w-3.5 h-3.5 opacity-70 group-hover:opacity-100 transition-opacity flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
-                                            </svg>
-                                            <span className="truncate">Storyboard</span>
-                                        </button>
-
-                                        {/* 12. Commercial E-Commerce & Lookbook Studio */}
-                                        <button
-                                            type="button"
-                                            onClick={() => handleOpenLookbook()}
-                                            className="w-full text-[10px] text-zinc-300 hover:text-white font-medium flex items-center justify-center gap-1.5 transition-all bg-white/[0.04] hover:bg-white/[0.08] px-2 py-2 rounded-xl border border-white/10 hover:border-white/20 active:scale-95 shadow-sm group"
-                                            title="Commercial E-Commerce & Lookbook: Sinh đồng bộ 5 góc chụp thương mại cho Amazon, Shopify, Lookbook"
-                                        >
-                                            <svg className="w-3.5 h-3.5 opacity-70 group-hover:opacity-100 transition-opacity flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
-                                            </svg>
-                                            <span className="truncate">Lookbook 5 Góc</span>
-                                        </button>
-
-                                        {/* 13. Visual Pipeline Recipe & Smart Queue */}
-                                        <button
-                                            type="button"
-                                            onClick={() => handleOpenPipeline()}
-                                            className="w-full text-[10px] text-zinc-300 hover:text-white font-medium flex items-center justify-center gap-1.5 transition-all bg-white/[0.04] hover:bg-white/[0.08] px-2 py-2 rounded-xl border border-white/10 hover:border-white/20 active:scale-95 shadow-sm group"
-                                            title="Visual Pipeline Recipe & Smart Queue: Dây chuyền tự động hóa Tạo ảnh -> Sắc nét vi mô 0-API -> Upscale 4K -> Cloud Vault"
-                                        >
-                                            <svg className="w-3.5 h-3.5 opacity-70 group-hover:opacity-100 transition-opacity flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M13 10V3L4 14h7v7l9-11h-7z" />
-                                            </svg>
-                                            <span className="truncate">Dây Chuyền AI</span>
+                                            <span>Storyboard</span>
                                         </button>
                                     </div>
+
+                                    <button
+                                        type="button"
+                                        onClick={() => setIsStudioToolsOpen(true)}
+                                        className="text-xs font-medium text-primary-300 hover:text-primary-200 px-2.5 py-1 rounded-md bg-primary-500/10 hover:bg-primary-500/15 border border-primary-500/30 transition-colors flex items-center gap-1.5 ml-auto"
+                                        title="Mở trọn bộ 13 công cụ Studio chuyên sâu (Ctrl+K)"
+                                    >
+                                        <span>Bộ công cụ (13)</span>
+                                        <span className="text-[10px] font-mono opacity-80">⌘K</span>
+                                    </button>
                                 </div>
 
                                 <JsonPromptEditor 
@@ -7261,8 +7313,8 @@ const App: React.FC = () => {
                                     <div className="flex items-center justify-between px-1">
                                         <div className="flex flex-col">
                                             <div className="flex items-center gap-2">
-                                                <label className="text-[10px] font-black text-white/40 uppercase tracking-[0.15em]">Biometric Core Mode</label>
-                                                <span className="px-1.5 py-0.2 rounded bg-purple-500/20 text-purple-300 text-[8px] font-bold border border-purple-500/30">Google Vision</span>
+                                                <label className="text-[10px] font-mono text-zinc-400 uppercase tracking-wider">Biometric Core Mode</label>
+                                                <span className="px-1.5 py-0.5 rounded bg-[#1A1A1E] text-primary-300 text-[9px] font-mono border border-white/10">Vision Lock</span>
                                             </div>
                                             <span className="text-[8px] text-white/30 uppercase">Bật để kích hoạt 2 nhân vật (Dual Characters)</span>
                                         </div>
@@ -7415,8 +7467,13 @@ const App: React.FC = () => {
                             </div>
                         </div>
 
-                        {/* Right Column: Sticky Preview & Canvas Area */}
-                        <div className="lg:col-span-7 lg:sticky lg:top-24 glass-card bg-black/40 rounded-[2rem] p-6 lg:p-8 flex flex-col items-center justify-center relative min-h-[500px] lg:min-h-[640px] border border-white/5 shadow-2xl">
+                        {/* Right Column: Sticky Optical Darkroom Viewfinder Area */}
+                        <div className="lg:col-span-7 lg:sticky lg:top-20 glass-card leica-viewfinder p-6 lg:p-8 flex flex-col items-center justify-center relative min-h-[500px] lg:min-h-[640px] border border-white/[0.08]">
+                            {/* Leica Rangefinder Corner Framelines */}
+                            <div className="pointer-events-none absolute top-4 left-4 w-3.5 h-3.5 border-t border-l border-primary-400/35" />
+                            <div className="pointer-events-none absolute top-4 right-4 w-3.5 h-3.5 border-t border-r border-primary-400/35" />
+                            <div className="pointer-events-none absolute bottom-4 left-4 w-3.5 h-3.5 border-b border-l border-primary-400/35" />
+                            <div className="pointer-events-none absolute bottom-4 right-4 w-3.5 h-3.5 border-b border-r border-primary-400/35" />
                             {isGenerating ? (
                                 <LoadingSpinner message={isCoolingActive ? `Synaptic Cooling: Đang làm mát (${coolingCountdown}s) & tự động thử lại...` : "Synthesizing Reality..."} />
                             ) : generatedImages.length > 0 ? (
@@ -7462,14 +7519,15 @@ const App: React.FC = () => {
                                     </div>
                                 </div>
                             ) : (
-                                <div className="flex flex-col items-center justify-center text-center p-8 select-none pointer-events-none">
-                                    <div className="w-16 h-16 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center mb-3">
-                                        <svg className="w-8 h-8 text-white/20" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                                <div className="flex flex-col items-center justify-center text-center p-8 select-none pointer-events-none space-y-2">
+                                    <div className="w-12 h-12 rounded-lg bg-white/[0.03] border border-white/[0.08] flex items-center justify-center mb-1">
+                                        <svg className="w-5 h-5 text-zinc-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                            <circle cx="12" cy="12" r="3.5" strokeWidth={1.5} />
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M3 8a2 2 0 012-2h2.2l1.3-1.5h7l1.3 1.5H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V8z" />
                                         </svg>
                                     </div>
-                                    <span className="text-white/30 font-black text-sm tracking-[0.4em] uppercase">Static State</span>
-                                    <span className="text-white/20 text-xs tracking-wider uppercase mt-1">Configure parameters & execute synthesis</span>
+                                    <span className="text-zinc-400 font-mono text-xs tracking-wider uppercase">Optical Viewfinder · Standby</span>
+                                    <span className="text-zinc-600 text-xs">Thiết lập cấu trúc Prompt & bấm Tạo ảnh để phơi sáng</span>
                                 </div>
                             )}
                         </div>
@@ -7643,7 +7701,11 @@ const App: React.FC = () => {
                         </div>
 
                         {/* Right Column: Sticky Variant Frames */}
-                        <div className="lg:col-span-7 lg:sticky lg:top-24 glass-card bg-black/40 rounded-[2rem] p-6 lg:p-8 flex flex-col relative border border-white/5 shadow-2xl min-h-[500px] lg:min-h-[640px]">
+                        <div className="lg:col-span-7 lg:sticky lg:top-20 glass-card leica-viewfinder p-6 lg:p-8 flex flex-col relative border border-white/[0.08] min-h-[500px] lg:min-h-[640px]">
+                            <div className="pointer-events-none absolute top-4 left-4 w-3.5 h-3.5 border-t border-l border-primary-400/35" />
+                            <div className="pointer-events-none absolute top-4 right-4 w-3.5 h-3.5 border-t border-r border-primary-400/35" />
+                            <div className="pointer-events-none absolute bottom-4 left-4 w-3.5 h-3.5 border-b border-l border-primary-400/35" />
+                            <div className="pointer-events-none absolute bottom-4 right-4 w-3.5 h-3.5 border-b border-r border-primary-400/35" />
                             {poseVariants.length > 0 ? (
                                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 content-start z-10 w-full">
                                     {poseVariants.map((variant, idx) => (
@@ -7683,14 +7745,14 @@ const App: React.FC = () => {
                                     ))}
                                 </div>
                             ) : (
-                                <div className="flex-grow flex flex-col items-center justify-center text-white/20 p-8 text-center select-none pointer-events-none">
-                                    <div className="w-16 h-16 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center mb-3">
-                                        <svg className="w-8 h-8 text-white/20" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <div className="flex-grow flex flex-col items-center justify-center p-8 text-center select-none pointer-events-none space-y-2">
+                                    <div className="w-12 h-12 rounded-lg bg-white/[0.03] border border-white/[0.08] flex items-center justify-center mb-1">
+                                        <svg className="w-5 h-5 text-zinc-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                                         </svg>
                                     </div>
-                                    <h3 className="font-black text-sm tracking-[0.3em] uppercase">Void Iteration</h3>
-                                    <p className="text-xs mt-1 opacity-50">Upload base image and execute for kinetic pose variations.</p>
+                                    <h3 className="font-mono text-xs tracking-wider uppercase text-zinc-400">Pose Viewfinder · Standby</h3>
+                                    <p className="text-xs text-zinc-600">Tải ảnh gốc và bấm khởi tạo để dựng biến thể tư thế</p>
                                 </div>
                             )}
                         </div>
@@ -7859,7 +7921,11 @@ const App: React.FC = () => {
                         </div>
 
                         {/* Right Column: Sticky Output Gallery */}
-                        <div className="lg:col-span-7 lg:sticky lg:top-24 glass-card bg-black/40 rounded-[2rem] p-6 lg:p-8 flex flex-col relative border border-white/5 shadow-2xl min-h-[500px] lg:min-h-[640px]">
+                        <div className="lg:col-span-7 lg:sticky lg:top-20 glass-card leica-viewfinder p-6 lg:p-8 flex flex-col relative border border-white/[0.08] min-h-[500px] lg:min-h-[640px]">
+                            <div className="pointer-events-none absolute top-4 left-4 w-3.5 h-3.5 border-t border-l border-primary-400/35" />
+                            <div className="pointer-events-none absolute top-4 right-4 w-3.5 h-3.5 border-t border-r border-primary-400/35" />
+                            <div className="pointer-events-none absolute bottom-4 left-4 w-3.5 h-3.5 border-b border-l border-primary-400/35" />
+                            <div className="pointer-events-none absolute bottom-4 right-4 w-3.5 h-3.5 border-b border-r border-primary-400/35" />
                             {isComposing ? (
                                 <LoadingSpinner message={isCoolingActive ? `Synaptic Cooling (${coolingCountdown}s)...` : "Merging Artifacts..."} />
                             ) : composeResultImages.length > 0 ? (
@@ -8056,7 +8122,11 @@ const App: React.FC = () => {
                         </div>
 
                         {/* Right Column: Sticky Output Gallery */}
-                        <div className="lg:col-span-7 lg:sticky lg:top-24 glass-card bg-black/40 rounded-[2rem] p-6 lg:p-8 flex flex-col relative border border-white/5 shadow-2xl min-h-[500px] lg:min-h-[640px]">
+                        <div className="lg:col-span-7 lg:sticky lg:top-20 glass-card leica-viewfinder p-6 lg:p-8 flex flex-col relative border border-white/[0.08] min-h-[500px] lg:min-h-[640px]">
+                            <div className="pointer-events-none absolute top-4 left-4 w-3.5 h-3.5 border-t border-l border-primary-400/35" />
+                            <div className="pointer-events-none absolute top-4 right-4 w-3.5 h-3.5 border-t border-r border-primary-400/35" />
+                            <div className="pointer-events-none absolute bottom-4 left-4 w-3.5 h-3.5 border-b border-l border-primary-400/35" />
+                            <div className="pointer-events-none absolute bottom-4 right-4 w-3.5 h-3.5 border-b border-r border-primary-400/35" />
                             {isRefCreating ? (
                                 <LoadingSpinner message={isCoolingActive ? `Synaptic Cooling (${coolingCountdown}s)...` : (refCreationProgress || "Running Biometrics...")} />
                             ) : refCreationResults.length > 0 ? (

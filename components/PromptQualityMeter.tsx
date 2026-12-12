@@ -43,55 +43,49 @@ export const PromptQualityMeter: React.FC<PromptQualityMeterProps> = ({
 
   const getGradeColor = (grade: string) => {
     switch (grade) {
-      case 'S': return 'from-amber-400 to-yellow-300 text-black border-amber-300 shadow-[0_0_15px_rgba(251,191,36,0.5)]';
-      case 'A': return 'from-emerald-500 to-teal-400 text-white border-emerald-400/50 shadow-[0_0_12px_rgba(16,185,129,0.35)]';
-      case 'B': return 'from-blue-500 to-indigo-400 text-white border-blue-400/50 shadow-[0_0_12px_rgba(59,130,246,0.3)]';
-      case 'C': return 'from-amber-600 to-orange-500 text-white border-orange-400/50';
-      default: return 'from-rose-600 to-red-500 text-white border-rose-400/50';
+      case 'S':
+      case 'A':
+        return 'bg-primary-500/15 text-primary-300 border-primary-500/35';
+      case 'B':
+        return 'bg-white/[0.06] text-zinc-200 border-white/15';
+      default:
+        return 'bg-white/[0.03] text-zinc-400 border-white/10';
     }
   };
 
   const getScoreBarColor = (score: number) => {
-    if (score >= 85) return 'bg-gradient-to-r from-emerald-500 to-teal-400';
-    if (score >= 65) return 'bg-gradient-to-r from-blue-500 to-cyan-400';
-    if (score >= 45) return 'bg-gradient-to-r from-amber-500 to-yellow-400';
-    return 'bg-gradient-to-r from-rose-500 to-red-400';
+    if (score >= 65) return 'bg-primary-400';
+    if (score >= 45) return 'bg-zinc-400';
+    return 'bg-[#D9232E]';
   };
 
   return (
     <div className={`relative ${className}`}>
-      {/* Compact Capsule Bar */}
-      <div className="flex items-center gap-2">
+      {/* Leica Exposure Meter Capsule */}
+      <div className="flex items-center gap-1.5">
         <button
           type="button"
           onClick={() => setIsExpanded(!isExpanded)}
-          className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 hover:border-white/20 backdrop-blur-xl transition-all active:scale-95 group shadow-sm"
+          className="flex items-center gap-2 px-2.5 py-1.5 rounded-md bg-[#16161A] hover:bg-[#1E1E24] border border-white/10 transition-colors group"
           title="Bấm để xem chi tiết chấm điểm chất lượng prompt & phân tích 6 chiều"
         >
-          <div className="flex items-center gap-1.5">
-            <span className="text-xs">⚡</span>
-            <span className="text-[10px] font-black uppercase tracking-wider text-white/70 group-hover:text-white">
-              Chất Lượng:
-            </span>
-          </div>
+          <span className="text-[11px] font-medium text-zinc-400 group-hover:text-zinc-200">
+            Meter
+          </span>
 
-          <div className="w-16 h-1.5 rounded-full bg-white/10 overflow-hidden">
+          <div className="w-12 h-1 rounded-full bg-white/10 overflow-hidden">
             <div
               className={`h-full transition-all duration-500 ${getScoreBarColor(quality.score)}`}
               style={{ width: `${quality.score}%` }}
             />
           </div>
 
-          <span className="text-[11px] font-black font-mono text-white/90">
+          <span className="text-[11px] font-mono tabular-nums text-zinc-200">
             {quality.score}%
           </span>
 
-          <span className={`text-[9px] font-black px-1.5 py-0.5 rounded-md bg-gradient-to-r border ${getGradeColor(quality.grade)}`}>
-            Rank {quality.grade}
-          </span>
-
-          <span className="text-[10px] text-white/40 group-hover:text-white/80 transition-transform">
-            {isExpanded ? '▲' : '▼'}
+          <span className={`text-[10px] font-mono px-1.5 py-0.2 rounded border ${getGradeColor(quality.grade)}`}>
+            {quality.grade}
           </span>
         </button>
 
@@ -100,11 +94,10 @@ export const PromptQualityMeter: React.FC<PromptQualityMeterProps> = ({
           type="button"
           onClick={handleAutoEnrich}
           disabled={isEnriching}
-          className="px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-primary-500/20 to-amber-500/20 hover:from-primary-500/30 hover:to-amber-500/30 text-amber-200 border border-amber-500/30 hover:border-amber-400/50 text-[10px] font-black tracking-wider uppercase transition-all flex items-center gap-1.5 shadow-[0_0_12px_rgba(245,158,11,0.2)] active:scale-95 disabled:opacity-50"
+          className="px-2.5 py-1.5 rounded-md bg-primary-500/12 hover:bg-primary-500/20 text-primary-300 border border-primary-500/30 text-[11px] font-medium transition-colors flex items-center gap-1.5 disabled:opacity-50"
           title="Tự động sử dụng AI để điền sâu bối cảnh, ánh sáng và chi tiết điện ảnh cao cấp"
         >
-          <span>{isEnriching ? '⏳' : '✨'}</span>
-          <span>{isEnriching ? 'Đang hoàn thiện...' : 'Auto-Enrich'}</span>
+          <span>{isEnriching ? 'Enriching...' : 'Auto-Enrich'}</span>
         </button>
       </div>
 
