@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { CharacterPersona, BiometricProfile } from '../types';
 import {
   getCharacterPersonas,
+  ensurePersonasLoaded,
   saveCharacterPersona,
   deleteCharacterPersona,
   getActivePersonaId,
@@ -94,6 +95,42 @@ export const CharacterVaultModal: React.FC<CharacterVaultModalProps> = ({
     if (!isOpen) return;
     loadData();
 
+    let isMounted = true;
+    // 1. Hydrate full IndexedDB personas (including multi-photo albums)
+    ensurePersonasLoaded().then((loadedList) => {
+      if (!isMounted) return;
+      setPersonas(loadedList);
+      const active = getActivePersonaId();
+      setActivePersonaIdState(active);
+      if (!selectedPersonaId && loadedList.length > 0) {
+        setSelectedPersonaId(active || loadedList[0].id);
+      }
+    });
+
+    // 2. Auto-pull & merge latest characters from Google Drive across devices on modal open
+    const token = getAccessToken();
+    if (token) {
+      setIsSyncingDrive(true);
+      syncCharacterVaultWithGoogleDrive(token)
+        .then((res) => {
+          if (!isMounted) return;
+          setLastSyncedAtState(res.lastSyncedAt || Date.now());
+          loadData();
+          if ((res.added && res.added > 0) || (res.updated && res.updated > 0)) {
+            setSyncStatusMessage(res.message);
+            setTimeout(() => {
+              if (isMounted) setSyncStatusMessage(null);
+            }, 4500);
+          }
+        })
+        .catch((err) => {
+          console.warn('[CharacterVaultModal] Auto-sync on open note:', err);
+        })
+        .finally(() => {
+          if (isMounted) setIsSyncingDrive(false);
+        });
+    }
+
     const handleVaultUpdate = () => {
       loadData();
       setLastSyncedAtState(getVaultLastSyncedAt());
@@ -103,6 +140,7 @@ export const CharacterVaultModal: React.FC<CharacterVaultModalProps> = ({
     window.addEventListener('nki_vault_synced', handleVaultUpdate);
 
     return () => {
+      isMounted = false;
       window.removeEventListener('nki_personas_updated', handleVaultUpdate);
       window.removeEventListener('nki_vault_synced', handleVaultUpdate);
     };

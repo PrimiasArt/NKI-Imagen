@@ -1,13 +1,19 @@
 import { CharacterPersona } from '../types';
-import { getCharacterPersonas, saveCharacterPersona } from './consistencyService';
-import { savePersonasDB } from './indexedDbService';
+import {
+  getCharacterPersonas,
+  ensurePersonasLoaded,
+  replaceAllCharacterPersonas,
+  getDeletedPersonaTombstones,
+  mergeDeletedPersonaTombstones
+} from './consistencyService';
 import {
   getAccessToken,
   getOrCreateFolder,
   getFileIdByName,
   downloadDriveFileAsText,
   uploadFileToDrive,
-  updateFileContentInDrive
+  updateFileContentInDrive,
+  executeWithExponentialBackoff
 } from './googleService';
 
 const STORAGE_KEY_LAST_VAULT_SYNC = 'nki_vault_last_synced_at';
@@ -24,6 +30,61 @@ export interface VaultSyncResult {
   message: string;
 }
 
+let activeVaultSyncPromise: Promise<VaultSyncResult> | null = null;
+let pendingFollowUpSync = false;
+let autoMutationDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+
+function isDeletedByTombstone(persona: CharacterPersona, tombstones: Record<string, number>): boolean {
+  const deletedAt = tombstones[persona.id];
+  if (!deletedAt) return false;
+  const personaTimestamp = persona.updatedAt || persona.createdAt || 0;
+  return deletedAt >= personaTimestamp;
+}
+
+function mergeTwoPersonas(localP: CharacterPersona, cloudP: CharacterPersona): { merged: CharacterPersona; changedLocally: boolean } {
+  const localTime = localP.updatedAt || localP.createdAt || 0;
+  const cloudTime = cloudP.updatedAt || cloudP.createdAt || 0;
+  const cloudIsNewer = cloudTime > localTime;
+
+  const newer = cloudIsNewer ? cloudP : localP;
+  const older = cloudIsNewer ? localP : cloudP;
+
+  // Preserve newer photo ordering while keeping any unique photos from the other device
+  const combinedPhotos = Array.from(new Set([...(newer.photos || []), ...(older.photos || [])]));
+
+  // Choose richer or newer biometric synthesis
+  const localBioCount = localP.biometricAnalysisCount || localP.biometricProfile?.sampleCount || 0;
+  const cloudBioCount = cloudP.biometricAnalysisCount || cloudP.biometricProfile?.sampleCount || 0;
+  const localBioSync = localP.lastBiometricSync || 0;
+  const cloudBioSync = cloudP.lastBiometricSync || 0;
+
+  const useCloudBio =
+    (!localP.biometricProfile && !!cloudP.biometricProfile) ||
+    (!!cloudP.biometricProfile && (cloudBioCount > localBioCount || (cloudBioCount === localBioCount && cloudBioSync > localBioSync)));
+
+  const bestBio = useCloudBio ? cloudP.biometricProfile : localP.biometricProfile;
+
+  const merged: CharacterPersona = {
+    ...older,
+    ...newer,
+    photos: combinedPhotos,
+    avatarImage: newer.avatarImage || older.avatarImage || combinedPhotos[0],
+    biometricProfile: bestBio,
+    biometricAnalysisCount: Math.max(localBioCount, cloudBioCount),
+    biometricConfidence: Math.max(localP.biometricConfidence || 0, cloudP.biometricConfidence || 0),
+    lastBiometricSync: Math.max(localBioSync, cloudBioSync),
+    createdAt: Math.min(localP.createdAt || Date.now(), cloudP.createdAt || Date.now()),
+    updatedAt: Math.max(localTime, cloudTime)
+  };
+
+  const changedLocally =
+    cloudIsNewer ||
+    combinedPhotos.length > (localP.photos?.length || 0) ||
+    (!localP.biometricProfile && !!cloudP.biometricProfile);
+
+  return { merged, changedLocally };
+}
+
 /**
  * Returns the timestamp of the last successful Google Drive vault sync
  */
@@ -37,10 +98,10 @@ export function getVaultLastSyncedAt(): number | null {
  * Exports all character models and their synthesized biometric profiles to a downloadable JSON file.
  * Enables 100% offline, cross-machine migration.
  */
-export function exportCharacterVaultToJson(): void {
+export async function exportCharacterVaultToJson(): Promise<void> {
   if (typeof window === 'undefined') return;
 
-  const personas = getCharacterPersonas();
+  const personas = await ensurePersonasLoaded();
   const payload = {
     app: 'NKI Studio Imagen v4.3',
     format: 'CharacterModelVault_BiometricCore',
@@ -48,7 +109,8 @@ export function exportCharacterVaultToJson(): void {
     exportedAt: Date.now(),
     exportedAtFormatted: new Date().toLocaleString('vi-VN'),
     totalCharacters: personas.length,
-    characters: personas
+    characters: personas,
+    deletedTombstones: getDeletedPersonaTombstones()
   };
 
   const jsonString = JSON.stringify(payload, null, 2);
@@ -69,6 +131,8 @@ export function exportCharacterVaultToJson(): void {
  * into the local database without overwriting or duplicating unnecessarily.
  */
 export async function importCharacterVaultFromJson(file: File): Promise<VaultSyncResult> {
+  const localList = await ensurePersonasLoaded();
+
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(new Error('Không thể đọc tệp sao lưu.'));
@@ -89,56 +153,43 @@ export async function importCharacterVaultFromJson(file: File): Promise<VaultSyn
           throw new Error('Định dạng tệp sao lưu kho mẫu không hợp lệ.');
         }
 
-        const localList = getCharacterPersonas();
+        const tombstones = mergeDeletedPersonaTombstones(parsed?.deletedTombstones);
         const mergedMap = new Map<string, CharacterPersona>();
-        localList.forEach(p => mergedMap.set(p.id, p));
+        localList.forEach(p => {
+          if (!isDeletedByTombstone(p, tombstones)) {
+            mergedMap.set(p.id, p);
+          }
+        });
 
         let added = 0;
         let updated = 0;
 
         for (const inc of incomingPersonas) {
-          if (!inc.id || !inc.name) continue;
+          if (!inc || !inc.id || !inc.name) continue;
+          if (isDeletedByTombstone(inc, tombstones)) continue;
+
           if (mergedMap.has(inc.id)) {
             const existing = mergedMap.get(inc.id)!;
-            // Merge photos uniquely
-            const combinedPhotos = Array.from(new Set([...(existing.photos || []), ...(inc.photos || [])]));
-            // Merge biometric profile prioritizing higher photo sample count or newer sync
-            const existingCount = existing.biometricAnalysisCount || (existing.biometricProfile?.sampleCount || 0);
-            const incCount = inc.biometricAnalysisCount || (inc.biometricProfile?.sampleCount || 0);
-            const bestBiometric = (incCount > existingCount || (!existing.biometricProfile && inc.biometricProfile))
-              ? inc.biometricProfile
-              : existing.biometricProfile;
-
-            const merged: CharacterPersona = {
-              ...existing,
-              ...inc,
-              photos: combinedPhotos,
-              avatarImage: existing.avatarImage || inc.avatarImage || combinedPhotos[0],
-              biometricProfile: bestBiometric,
-              biometricAnalysisCount: Math.max(existingCount, incCount),
-              biometricConfidence: Math.max(existing.biometricConfidence || 0, inc.biometricConfidence || 0),
-              lastBiometricSync: Math.max(existing.lastBiometricSync || 0, inc.lastBiometricSync || 0),
-              updatedAt: Date.now()
-            };
+            const { merged, changedLocally } = mergeTwoPersonas(existing, inc);
             mergedMap.set(inc.id, merged);
-            updated++;
+            if (changedLocally) updated++;
           } else {
             mergedMap.set(inc.id, {
               ...inc,
-              updatedAt: Date.now()
+              updatedAt: inc.updatedAt || inc.createdAt || Date.now()
             });
             added++;
           }
         }
 
         const finalList = Array.from(mergedMap.values());
-        // Save to IndexedDB and update storage
-        await savePersonasDB(finalList);
-        try {
-          localStorage.setItem('nki_character_personas', JSON.stringify(finalList));
-        } catch {}
+        await replaceAllCharacterPersonas(finalList);
 
-        window.dispatchEvent(new CustomEvent('nki_personas_updated', { detail: finalList }));
+        // Push merged list to Drive in background if connected
+        const token = getAccessToken();
+        if (token) {
+          syncCharacterVaultWithGoogleDrive(token).catch(console.warn);
+        }
 
         resolve({
           success: true,
@@ -155,94 +206,93 @@ export async function importCharacterVaultFromJson(file: File): Promise<VaultSyn
   });
 }
 
-/**
- * Bi-directional Cloud Synchronization of Character Vault & Biometric Profiles with Google Drive.
- * Merges personas across multiple machines using Google Drive App Folder.
- */
-export async function syncCharacterVaultWithGoogleDrive(customToken?: string): Promise<VaultSyncResult> {
-  const token = customToken || getAccessToken();
-  if (!token) {
-    throw new Error('Chưa kết nối Google Drive. Vui lòng kết nối tài khoản Google Drive để kích hoạt đồng bộ đám mây.');
-  }
+async function performCharacterVaultDriveSync(token: string): Promise<VaultSyncResult> {
+  // 1. Ensure full IndexedDB personas (including multi-photo albums) are loaded in RAM first
+  const localList = await ensurePersonasLoaded();
 
-  // 1. Get or create the cloud sync folder
-  const folderId = await getOrCreateFolder(token, DRIVE_VAULT_FOLDER_NAME);
+  // 2. Get or create the dedicated cloud backup folder on Google Drive
+  const folderId = await executeWithExponentialBackoff(() =>
+    getOrCreateFolder(token, DRIVE_VAULT_FOLDER_NAME)
+  );
   if (!folderId) {
     throw new Error('Không thể khởi tạo thư mục đồng bộ NKI trên Google Drive.');
   }
 
-  // 2. Check if the vault sync file exists on Google Drive
-  const existingFileId = await getFileIdByName(token, DRIVE_VAULT_FILE_NAME, folderId);
+  // 3. Locate existing sync file (check dedicated folder first, then anywhere on Drive as fallback)
+  let existingFileId = await executeWithExponentialBackoff(() =>
+    getFileIdByName(token, DRIVE_VAULT_FILE_NAME, folderId)
+  );
+  if (!existingFileId) {
+    existingFileId = await executeWithExponentialBackoff(() =>
+      getFileIdByName(token, DRIVE_VAULT_FILE_NAME)
+    );
+  }
 
-  const localList = getCharacterPersonas();
+  let tombstones = getDeletedPersonaTombstones();
+  let cloudPersonas: CharacterPersona[] = [];
+
+  if (existingFileId) {
+    try {
+      const cloudContent = await executeWithExponentialBackoff(() =>
+        downloadDriveFileAsText(token, existingFileId!)
+      );
+      if (cloudContent && cloudContent.trim()) {
+        const cloudData = JSON.parse(cloudContent);
+        if (cloudData && typeof cloudData === 'object' && cloudData.deletedTombstones) {
+          tombstones = mergeDeletedPersonaTombstones(cloudData.deletedTombstones);
+        }
+        cloudPersonas = Array.isArray(cloudData)
+          ? cloudData
+          : (cloudData.characters || cloudData.personas || []);
+      }
+    } catch (readErr) {
+      console.warn('[VaultSyncService] Lỗi khi đọc file cloud, sẽ đồng bộ lại từ bản local:', readErr);
+    }
+  }
+
   const mergedMap = new Map<string, CharacterPersona>();
-  localList.forEach(p => mergedMap.set(p.id, p));
+  localList.forEach(p => {
+    if (p && p.id && !isDeletedByTombstone(p, tombstones)) {
+      mergedMap.set(p.id, p);
+    }
+  });
 
   let addedFromCloud = 0;
   let updatedFromCloud = 0;
 
-  if (existingFileId) {
-    // 3. File exists: Download cloud JSON and merge bi-directionally
-    try {
-      const cloudContent = await downloadDriveFileAsText(token, existingFileId);
-      if (cloudContent) {
-        const cloudData = JSON.parse(cloudContent);
-        const cloudPersonas: CharacterPersona[] = Array.isArray(cloudData)
-          ? cloudData
-          : (cloudData.characters || cloudData.personas || []);
+  for (const cloudP of cloudPersonas) {
+    if (!cloudP || !cloudP.id || !cloudP.name) continue;
+    if (isDeletedByTombstone(cloudP, tombstones)) continue;
 
-        for (const cloudP of cloudPersonas) {
-          if (!cloudP.id || !cloudP.name) continue;
-
-          if (mergedMap.has(cloudP.id)) {
-            const localP = mergedMap.get(cloudP.id)!;
-            // Combine all photo strings uniquely
-            const combinedPhotos = Array.from(new Set([...(localP.photos || []), ...(cloudP.photos || [])]));
-            
-            // Compare which biometric profile has richer synthesis
-            const localCount = localP.biometricAnalysisCount || localP.biometricProfile?.sampleCount || 0;
-            const cloudCount = cloudP.biometricAnalysisCount || cloudP.biometricProfile?.sampleCount || 0;
-            const useCloudBio = (cloudCount > localCount) || (!localP.biometricProfile && !!cloudP.biometricProfile);
-            
-            const bestBio = useCloudBio ? cloudP.biometricProfile : localP.biometricProfile;
-
-            const merged: CharacterPersona = {
-              ...localP,
-              ...cloudP,
-              photos: combinedPhotos,
-              avatarImage: localP.avatarImage || cloudP.avatarImage || combinedPhotos[0],
-              biometricProfile: bestBio,
-              biometricAnalysisCount: Math.max(localCount, cloudCount),
-              biometricConfidence: Math.max(localP.biometricConfidence || 0, cloudP.biometricConfidence || 0),
-              lastBiometricSync: Math.max(localP.lastBiometricSync || 0, cloudP.lastBiometricSync || 0),
-              updatedAt: Date.now()
-            };
-            mergedMap.set(cloudP.id, merged);
-            updatedFromCloud++;
-          } else {
-            // New model from other machine!
-            mergedMap.set(cloudP.id, {
-              ...cloudP,
-              updatedAt: Date.now()
-            });
-            addedFromCloud++;
-          }
-        }
+    if (mergedMap.has(cloudP.id)) {
+      const localP = mergedMap.get(cloudP.id)!;
+      const { merged, changedLocally } = mergeTwoPersonas(localP, cloudP);
+      mergedMap.set(cloudP.id, merged);
+      if (changedLocally) {
+        updatedFromCloud++;
       }
-    } catch (readErr) {
-      console.warn('[VaultSyncService] Lỗi khi đọc file cloud, sẽ ghi đè bản mới nhất từ local:', readErr);
+    } else {
+      mergedMap.set(cloudP.id, {
+        ...cloudP,
+        updatedAt: cloudP.updatedAt || cloudP.createdAt || Date.now()
+      });
+      addedFromCloud++;
     }
   }
 
-  const finalList = Array.from(mergedMap.values());
+  // Sort newest updated/created custom characters ahead of default starter templates
+  const starterIds = new Set(['persona_kaelen_01', 'persona_elena_02']);
+  const finalList = Array.from(mergedMap.values()).sort((a, b) => {
+    const aStarter = starterIds.has(a.id) ? 1 : 0;
+    const bStarter = starterIds.has(b.id) ? 1 : 0;
+    if (aStarter !== bStarter) return aStarter - bStarter;
+    return (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0);
+  });
 
-  // 4. Save merged result locally into IndexedDB and localStorage
-  await savePersonasDB(finalList);
-  try {
-    localStorage.setItem('nki_character_personas', JSON.stringify(finalList));
-  } catch {}
+  // 4. Atomically update RAM cache + IndexedDB + localStorage so getCharacterPersonas() reflects synced items immediately
+  await replaceAllCharacterPersonas(finalList);
 
-  // 5. Upload/Update merged JSON back to Google Drive
+  // 5. Upload / Update merged JSON back to Google Drive (with correct parameter order!)
   const payload = {
     app: 'NKI Studio Imagen v4.3',
     format: 'CharacterModelVault_BiometricCore',
@@ -250,25 +300,31 @@ export async function syncCharacterVaultWithGoogleDrive(customToken?: string): P
     syncedAt: Date.now(),
     syncedAtFormatted: new Date().toLocaleString('vi-VN'),
     totalCharacters: finalList.length,
-    characters: finalList
+    characters: finalList,
+    deletedTombstones: tombstones
   };
 
-  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
 
   let driveFileId = existingFileId;
   if (existingFileId) {
-    await updateFileContentInDrive(token, existingFileId, blob, 'application/json');
+    await executeWithExponentialBackoff(() =>
+      updateFileContentInDrive(token, existingFileId!, blob, 'application/json')
+    );
   } else {
-    const uploadRes = await uploadFileToDrive(token, folderId, blob, DRIVE_VAULT_FILE_NAME, 'application/json');
+    // Signature: uploadFileToDrive(accessToken, filename, blob, mimeType, folderId)
+    const uploadRes = await executeWithExponentialBackoff(() =>
+      uploadFileToDrive(token, DRIVE_VAULT_FILE_NAME, blob, 'application/json', folderId)
+    );
     driveFileId = uploadRes.id;
   }
 
-  // 6. Record last sync timestamp and dispatch update event
+  // 6. Record sync timestamp and notify all open views
   const now = Date.now();
   if (typeof window !== 'undefined') {
     localStorage.setItem(STORAGE_KEY_LAST_VAULT_SYNC, now.toString());
     window.dispatchEvent(new CustomEvent('nki_personas_updated', { detail: finalList }));
-    window.dispatchEvent(new CustomEvent('nki_vault_synced', { detail: { lastSyncedAt: now, total: finalList.length } }));
+    window.dispatchEvent(new CustomEvent('nki_vault_synced', { detail: { lastSyncedAt: now, total: finalList.length, added: addedFromCloud, updated: updatedFromCloud } }));
   }
 
   return {
@@ -278,6 +334,58 @@ export async function syncCharacterVaultWithGoogleDrive(customToken?: string): P
     updated: updatedFromCloud,
     cloudFileId: driveFileId || undefined,
     lastSyncedAt: now,
-    message: `Đã đồng bộ thành công với Google Drive! (Tổng: ${finalList.length} người mẫu, Nhận từ cloud: +${addedFromCloud} mới, ${updatedFromCloud} cập nhật)`
+    message: `Đã đồng bộ Google Drive! (Tổng: ${finalList.length} nhân vật mẫu · Nhận mới: +${addedFromCloud}, Cập nhật: ${updatedFromCloud})`
   };
+}
+
+/**
+ * Bi-directional Cloud Synchronization of Character Vault & Biometric Profiles with Google Drive.
+ * Coalesces concurrent calls safely so rapid edits never corrupt or race on Google Drive.
+ */
+export async function syncCharacterVaultWithGoogleDrive(customToken?: string): Promise<VaultSyncResult> {
+  const token = customToken || getAccessToken();
+  if (!token) {
+    throw new Error('Chưa kết nối Google Drive. Vui lòng kết nối tài khoản Google Drive để kích hoạt đồng bộ đám mây.');
+  }
+
+  if (activeVaultSyncPromise) {
+    pendingFollowUpSync = true;
+    return activeVaultSyncPromise;
+  }
+
+  activeVaultSyncPromise = (async () => {
+    try {
+      let result = await performCharacterVaultDriveSync(token);
+      while (pendingFollowUpSync) {
+        pendingFollowUpSync = false;
+        const freshToken = getAccessToken() || token;
+        result = await performCharacterVaultDriveSync(freshToken);
+      }
+      return result;
+    } finally {
+      activeVaultSyncPromise = null;
+      pendingFollowUpSync = false;
+    }
+  })();
+
+  return activeVaultSyncPromise;
+}
+
+// Automatically schedule background Drive sync whenever any persona is created, edited, deleted, or has photos added
+if (typeof window !== 'undefined') {
+  window.addEventListener('nki_persona_mutated', () => {
+    const token = getAccessToken();
+    if (!token) return;
+    if (autoMutationDebounceTimer) {
+      clearTimeout(autoMutationDebounceTimer);
+    }
+    autoMutationDebounceTimer = setTimeout(() => {
+      const activeToken = getAccessToken();
+      if (activeToken) {
+        syncCharacterVaultWithGoogleDrive(activeToken).catch((err) => {
+          console.warn('[VaultSyncService] Auto-sync after persona change note:', err);
+        });
+      }
+    }, 1500);
+  });
 }

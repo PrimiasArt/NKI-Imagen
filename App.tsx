@@ -5190,7 +5190,7 @@ const App: React.FC = () => {
 
     setIsCloudVaultSyncing(true);
     if (!silent) {
-      setCloudVaultSyncStatus("Đang đồng bộ Kho Prompt, Gallery & Cài đặt với Google Drive...");
+      setCloudVaultSyncStatus("Đang đồng bộ Kho Nhân Vật Mẫu, Prompt & Gallery với Google Drive...");
     }
 
     try {
@@ -5214,10 +5214,13 @@ const App: React.FC = () => {
       // 3. Also sync image files from Drive into gallery
       await syncDriveImages(true);
 
-      const msg = `Đã đồng bộ thành công! (+${report.promptsAdded} prompt mới, tổng ${report.totalCloudPrompts} prompt trên Drive)`;
-      if (!silent) {
+      const charSummary = typeof report.totalCloudCharacters === 'number'
+        ? ` · +${report.charactersAdded || 0} nhân vật mẫu (tổng ${report.totalCloudCharacters})`
+        : '';
+      const msg = `Đã đồng bộ đám mây! (+${report.promptsAdded} prompt mới${charSummary})`;
+      if (!silent || (report.charactersAdded && report.charactersAdded > 0)) {
         setCloudVaultSyncStatus(msg);
-        setTimeout(() => setCloudVaultSyncStatus(null), 4000);
+        setTimeout(() => setCloudVaultSyncStatus(null), 4500);
       }
       addToHistory('Cloud Vault Sync', msg, 'Đồng bộ đám mây');
     } catch (err: any) {

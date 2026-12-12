@@ -27,6 +27,7 @@ import {
   getOrCreateFolder
 } from './googleService';
 import { loadPersonalPresets, savePersonalPresetsToStorage } from './presetService';
+import { syncCharacterVaultWithGoogleDrive } from './vaultSyncService';
 
 export const CLOUD_VAULT_FILENAME = 'nki_cloud_vault.json';
 
@@ -55,6 +56,8 @@ export interface SyncReport {
   promptsAdded: number;
   collectionsAdded: number;
   presetsAdded: number;
+  charactersAdded?: number;
+  totalCloudCharacters?: number;
   totalCloudPrompts: number;
   lastSyncedAt: number;
 }
@@ -248,11 +251,26 @@ export async function syncFullCloudVault(
   rootFolderId: string,
   currentHistory: LogItem[] = []
 ): Promise<SyncReport> {
-  // Bước 1: Kéo từ Cloud về gộp vào local
+  // Bước 1: Đồng bộ 2 chiều Kho Nhân Vật Mẫu & Hồ sơ Biometric qua Google Drive
+  let charactersAdded = 0;
+  let totalCloudCharacters = 0;
+  try {
+    const charReport = await syncCharacterVaultWithGoogleDrive(accessToken);
+    charactersAdded = charReport.added || 0;
+    totalCloudCharacters = charReport.total || 0;
+  } catch (charErr) {
+    console.warn('[CloudVaultService] Character Vault sync note:', charErr);
+  }
+
+  // Bước 2: Kéo Prompt, Collections, Presets & Metadata từ Cloud về gộp vào local
   const pullReport = await pullVaultFromCloud(accessToken, rootFolderId);
 
-  // Bước 2: Đẩy toàn bộ trạng thái đã gộp ngược lên Cloud để đồng nhất
+  // Bước 3: Đẩy toàn bộ trạng thái đã gộp ngược lên Cloud để đồng nhất
   await pushVaultToCloud(accessToken, rootFolderId, currentHistory);
 
-  return pullReport;
+  return {
+    ...pullReport,
+    charactersAdded,
+    totalCloudCharacters
+  };
 }

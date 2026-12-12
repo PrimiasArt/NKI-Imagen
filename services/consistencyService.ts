@@ -6,6 +6,7 @@ import { getPersonasDB, savePersonasDB } from './indexedDbService';
 const STORAGE_KEY_PERSONAS = 'nki_character_personas';
 const STORAGE_KEY_ACTIVE_ID = 'nki_active_persona_id';
 const STORAGE_KEY_LOCK_ENABLED = 'nki_persona_lock_enabled';
+const STORAGE_KEY_DELETED_TOMBSTONES = 'nki_deleted_persona_tombstones';
 
 // Default starter personas to give users immediate value
 export const DEFAULT_STARTER_PERSONAS: CharacterPersona[] = [
@@ -44,43 +45,130 @@ export const DEFAULT_STARTER_PERSONAS: CharacterPersona[] = [
 // In-Memory Personas Cache for instant synchronous reads and 0-latency UI updates
 let memoryPersonasCache: CharacterPersona[] | null = null;
 let isIndexedDbInitialized = false;
+let initPersonasPromise: Promise<CharacterPersona[]> | null = null;
 
-/**
- * Initializes the persona store from IndexedDB and synchronizes with memory cache.
- */
-async function initPersonasStore(): Promise<void> {
-  if (typeof window === 'undefined' || isIndexedDbInitialized) return;
+function mirrorPersonasToLocalStorage(list: CharacterPersona[]): void {
+  if (typeof window === 'undefined') return;
   try {
-    const dbPersonas = await getPersonasDB();
-    if (dbPersonas && Array.isArray(dbPersonas) && dbPersonas.length > 0) {
-      memoryPersonasCache = dbPersonas;
-      window.dispatchEvent(new CustomEvent('nki_personas_updated', { detail: dbPersonas }));
-    } else {
-      // Check localStorage for migration
-      const raw = localStorage.getItem(STORAGE_KEY_PERSONAS);
-      if (raw) {
-        try {
-          const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            memoryPersonasCache = parsed;
-            await savePersonasDB(parsed);
-          }
-        } catch {}
-      }
-      if (!memoryPersonasCache) {
-        memoryPersonasCache = DEFAULT_STARTER_PERSONAS;
-        await savePersonasDB(DEFAULT_STARTER_PERSONAS);
+    localStorage.setItem(STORAGE_KEY_PERSONAS, JSON.stringify(list));
+  } catch (quotaErr) {
+    console.warn('[ConsistencyService] LocalStorage quota exceeded, storing lightweight metadata fallback:', quotaErr);
+    try {
+      const lightweight = list.map(p => ({
+        ...p,
+        photos: p.photos ? p.photos.slice(0, 1) : []
+      }));
+      localStorage.setItem(STORAGE_KEY_PERSONAS, JSON.stringify(lightweight));
+    } catch {}
+  }
+}
+
+export function getDeletedPersonaTombstones(): Record<string, number> {
+  if (typeof window === 'undefined') return {};
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY_DELETED_TOMBSTONES);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') return parsed;
+    }
+  } catch {}
+  return {};
+}
+
+export function mergeDeletedPersonaTombstones(incoming?: Record<string, number>): Record<string, number> {
+  if (typeof window === 'undefined') return incoming || {};
+  const local = getDeletedPersonaTombstones();
+  const merged: Record<string, number> = { ...local };
+  if (incoming && typeof incoming === 'object') {
+    for (const [id, ts] of Object.entries(incoming)) {
+      if (typeof ts === 'number' && (!merged[id] || ts > merged[id])) {
+        merged[id] = ts;
       }
     }
-    isIndexedDbInitialized = true;
-  } catch (err) {
-    console.warn('[ConsistencyService] Failed to initialize personas from IndexedDB:', err);
+  }
+  try {
+    localStorage.setItem(STORAGE_KEY_DELETED_TOMBSTONES, JSON.stringify(merged));
+  } catch {}
+  return merged;
+}
+
+function clearDeletedPersonaTombstone(id: string): void {
+  if (typeof window === 'undefined') return;
+  const current = getDeletedPersonaTombstones();
+  if (current[id]) {
+    delete current[id];
+    try {
+      localStorage.setItem(STORAGE_KEY_DELETED_TOMBSTONES, JSON.stringify(current));
+    } catch {}
+  }
+}
+
+/**
+ * Ensures personas are fully loaded from IndexedDB (including multi-photo albums that exceed localStorage 5MB quota)
+ * before any cloud sync or UI mutation runs.
+ */
+export async function ensurePersonasLoaded(): Promise<CharacterPersona[]> {
+  if (typeof window === 'undefined') return DEFAULT_STARTER_PERSONAS;
+  if (isIndexedDbInitialized && memoryPersonasCache) {
+    return memoryPersonasCache;
+  }
+  if (initPersonasPromise) {
+    return initPersonasPromise;
+  }
+
+  initPersonasPromise = (async () => {
+    try {
+      const dbPersonas = await getPersonasDB();
+      if (dbPersonas && Array.isArray(dbPersonas) && dbPersonas.length > 0) {
+        memoryPersonasCache = dbPersonas;
+        window.dispatchEvent(new CustomEvent('nki_personas_updated', { detail: dbPersonas }));
+      } else {
+        // Check localStorage for migration
+        const raw = localStorage.getItem(STORAGE_KEY_PERSONAS);
+        if (raw) {
+          try {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              memoryPersonasCache = parsed;
+              await savePersonasDB(parsed);
+            }
+          } catch {}
+        }
+        if (!memoryPersonasCache) {
+          memoryPersonasCache = DEFAULT_STARTER_PERSONAS;
+          await savePersonasDB(DEFAULT_STARTER_PERSONAS);
+        }
+      }
+      isIndexedDbInitialized = true;
+      return memoryPersonasCache || DEFAULT_STARTER_PERSONAS;
+    } catch (err) {
+      console.warn('[ConsistencyService] Failed to initialize personas from IndexedDB:', err);
+      return getCharacterPersonas();
+    } finally {
+      initPersonasPromise = null;
+    }
+  })();
+
+  return initPersonasPromise;
+}
+
+/**
+ * Atomically replaces the entire persona list in RAM cache, IndexedDB, and localStorage
+ * (used by Cloud Sync & JSON Import so in-memory cache never stays stale).
+ */
+export async function replaceAllCharacterPersonas(personas: CharacterPersona[]): Promise<void> {
+  memoryPersonasCache = personas;
+  isIndexedDbInitialized = true;
+  await savePersonasDB(personas);
+  mirrorPersonasToLocalStorage(personas);
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('nki_personas_updated', { detail: personas }));
   }
 }
 
 // Trigger background initialization
 if (typeof window !== 'undefined') {
-  initPersonasStore();
+  ensurePersonasLoaded();
 }
 
 /**
@@ -159,17 +247,25 @@ export function getCharacterPersonas(): CharacterPersona[] {
  */
 export function saveCharacterPersona(persona: CharacterPersona): CharacterPersona[] {
   const current = getCharacterPersonas();
-  const idx = current.findIndex(p => p.id === persona.id);
+  const now = Date.now();
+  const stampedPersona: CharacterPersona = {
+    ...persona,
+    updatedAt: now
+  };
+  clearDeletedPersonaTombstone(stampedPersona.id);
+
+  const idx = current.findIndex(p => p.id === stampedPersona.id);
   let updated: CharacterPersona[];
   if (idx >= 0) {
     updated = [...current];
-    updated[idx] = persona;
+    updated[idx] = stampedPersona;
   } else {
-    updated = [persona, ...current];
+    updated = [stampedPersona, ...current];
   }
 
   // 1. Update in-memory cache immediately
   memoryPersonasCache = updated;
+  isIndexedDbInitialized = true;
 
   // 2. Persist to IndexedDB (supports hundreds of megabytes/gigabytes of photos)
   savePersonasDB(updated).catch(err => {
@@ -177,43 +273,37 @@ export function saveCharacterPersona(persona: CharacterPersona): CharacterPerson
   });
 
   // 3. Mirror to localStorage safely (catch QuotaExceededError)
-  try {
-    localStorage.setItem(STORAGE_KEY_PERSONAS, JSON.stringify(updated));
-  } catch (quotaErr) {
-    console.warn('[ConsistencyService] LocalStorage quota exceeded, storing lightweight metadata fallback:', quotaErr);
-    try {
-      // Store lightweight version without raw heavy photos array in localStorage
-      const lightweight = updated.map(p => ({
-        ...p,
-        photos: p.photos ? p.photos.slice(0, 1) : [] // Keep only 1 avatar photo in localStorage
-      }));
-      localStorage.setItem(STORAGE_KEY_PERSONAS, JSON.stringify(lightweight));
-    } catch {}
-  }
+  mirrorPersonasToLocalStorage(updated);
 
-  // 4. Dispatch update event
-  window.dispatchEvent(new CustomEvent('nki_personas_updated', { detail: updated }));
+  // 4. Dispatch update & background cloud-sync mutation events
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('nki_personas_updated', { detail: updated }));
+    window.dispatchEvent(new CustomEvent('nki_persona_mutated', { detail: { type: 'save', id: stampedPersona.id } }));
+  }
   return updated;
 }
 
 /**
- * Deletes a character persona.
+ * Deletes a character persona and records a tombstone so multi-device cloud sync propagates the deletion.
  */
 export function deleteCharacterPersona(id: string): CharacterPersona[] {
   const current = getCharacterPersonas();
   const updated = current.filter(p => p.id !== id);
 
   memoryPersonasCache = updated;
-  savePersonasDB(updated).catch(console.error);
+  isIndexedDbInitialized = true;
+  mergeDeletedPersonaTombstones({ [id]: Date.now() });
 
-  try {
-    localStorage.setItem(STORAGE_KEY_PERSONAS, JSON.stringify(updated));
-  } catch {}
+  savePersonasDB(updated).catch(console.error);
+  mirrorPersonasToLocalStorage(updated);
 
   if (getActivePersonaId() === id) {
     setActivePersonaId(null);
   }
-  window.dispatchEvent(new CustomEvent('nki_personas_updated', { detail: updated }));
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('nki_personas_updated', { detail: updated }));
+    window.dispatchEvent(new CustomEvent('nki_persona_mutated', { detail: { type: 'delete', id } }));
+  }
   return updated;
 }
 
