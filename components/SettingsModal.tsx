@@ -12,6 +12,7 @@ import {
 import { getAccessToken, logout, getEffectiveGoogleClientId, setCustomGoogleClientId } from '../services/googleService';
 import { 
   APP_VERSION, 
+  BUILD_SHA,
   BUILD_TIME, 
   GITHUB_REPO, 
   checkGitHubUpdates, 
@@ -291,7 +292,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   {t('settings.title')}
                 </h2>
                 <span className="text-[10px] bg-primary-500/15 text-primary-300 font-mono px-2 py-0.5 rounded border border-primary-500/30">
-                  M4.3
+                  v{APP_VERSION}
                 </span>
               </div>
               <p className="text-[11px] text-white/50">{t('settings.subtitle')}</p>
@@ -1096,8 +1097,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <div className="p-4 rounded-xl bg-white/[0.02] border border-white/10 space-y-4">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-lg bg-primary-500/15 border border-primary-500/30 flex items-center justify-center text-primary-300 font-mono font-bold text-xs">
-                      M4.3
+                    <div className="w-10 h-10 rounded-lg bg-primary-500/15 border border-primary-500/30 flex items-center justify-center text-primary-300 font-mono font-bold text-[10px]">
+                      v{APP_VERSION}
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
@@ -1127,7 +1128,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <div className="grid grid-cols-2 gap-3 text-xs bg-black/30 p-3 rounded-xl border border-white/5 font-mono">
                   <div>
                     <span className="text-white/40 block text-[10px] uppercase">Phiên bản hiện tại:</span>
-                    <span className="text-white font-bold">NKI Imagen v{APP_VERSION}</span>
+                    <span className="text-white font-bold">
+                      NKI Studio v{APP_VERSION}{BUILD_SHA ? ` (#${BUILD_SHA})` : ''}
+                    </span>
                   </div>
                   <div>
                     <span className="text-white/40 block text-[10px] uppercase">GitHub Sync Target:</span>

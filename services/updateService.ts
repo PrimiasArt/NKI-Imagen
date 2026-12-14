@@ -13,11 +13,19 @@ export interface RemoteUpdateInfo {
   error?: string;
 }
 
-export const APP_VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '4.3.0';
+export const APP_VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '4.5.0';
+export const BUILD_SHA = typeof __BUILD_SHA__ !== 'undefined' ? __BUILD_SHA__ : '';
 export const BUILD_TIME = typeof __BUILD_TIME__ !== 'undefined' ? __BUILD_TIME__ : new Date().toISOString();
 export const GITHUB_REPO = 'https://github.com/PrimiasArt/NKI-Imagen';
 export const GITHUB_API_COMMITS = 'https://api.github.com/repos/PrimiasArt/NKI-Imagen/commits/main';
 export const GITHUB_API_RELEASES = 'https://api.github.com/repos/PrimiasArt/NKI-Imagen/releases/latest';
+
+// Sync localStorage commit marker with the actual compiled bundle's commit SHA on boot
+if (typeof window !== 'undefined' && BUILD_SHA && BUILD_SHA !== 'local') {
+  try {
+    localStorage.setItem('nki_last_synced_commit', BUILD_SHA);
+  } catch {}
+}
 
 let deferredInstallPrompt: any = null;
 const installListeners = new Set<(canInstall: boolean) => void>();
@@ -102,9 +110,10 @@ export async function checkGitHubUpdates(): Promise<RemoteUpdateInfo> {
     const message = commitData.commit?.message || 'Bản cập nhật mới';
     const date = commitData.commit?.committer?.date || '';
 
-    // Kiểm tra xem commit SHA này đã từng được lưu là commit hiện tại chưa
+    // So sánh với mã BUILD_SHA thực tế đang chạy trong bundle (ưu tiên) hoặc localStorage
+    const runningSha = (BUILD_SHA && BUILD_SHA !== 'local') ? BUILD_SHA : localStorage.getItem('nki_last_synced_commit');
     const storedSha = localStorage.getItem('nki_last_synced_commit');
-    const isNew = storedSha ? storedSha !== sha : false;
+    const isNew = Boolean(sha && runningSha && runningSha !== sha && storedSha !== sha);
 
     return {
       hasUpdate: isNew,
@@ -130,16 +139,29 @@ export function markCommitAsCurrent(sha: string) {
 }
 
 /**
- * Kích hoạt cập nhật Service Worker ngay lập tức (1-Click)
+ * Kích hoạt cập nhật Service Worker ngay lập tức (1-Click) — quét toàn bộ SW registrations & làm mới cache
  */
 export async function triggerSwUpdate(registration?: ServiceWorkerRegistration | null) {
-  if (registration && registration.waiting) {
-    // Gửi tín hiệu SKIP_WAITING tới Service Worker đang đợi
-    registration.waiting.postMessage({ type: 'SKIP_WAITING' });
+  try {
+    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+      const regs = registration
+        ? [registration]
+        : await navigator.serviceWorker.getRegistrations();
+
+      for (const reg of regs) {
+        try {
+          await reg.update();
+          if (reg.waiting) {
+            reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+          }
+        } catch {}
+      }
+    }
+  } catch (err) {
+    console.warn('[PWA] Service Worker force update note:', err);
   }
 
-  // Đợi 200ms và reload trang để áp dụng bản cập nhật mới
   setTimeout(() => {
     window.location.reload();
-  }, 250);
+  }, 300);
 }

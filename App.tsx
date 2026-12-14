@@ -91,6 +91,7 @@ import {
   convertPersonaToBiometricProfile,
   refineWideShotFaceBiometrics
 } from './services/biometricCoreService';
+import { APP_VERSION, BUILD_SHA } from './services/updateService';
 import { generationQueue } from './services/generationQueueService';
 import { SynapticCoolingBanner } from './components/SynapticCoolingBanner';
 import { GenerationQueueDrawer, FloatingQueueIndicator } from './components/GenerationQueueDrawer';
@@ -2682,9 +2683,9 @@ const App: React.FC = () => {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // Update window and document title (visionOS)
+  // Update window and document title dynamically with APP_VERSION
   useEffect(() => {
-    document.title = 'NKI Studio v4.3 - NKI Standalone Studio - Next-gen Kinetic Integration';
+    document.title = `NKI Studio v${APP_VERSION} — Optical Darkroom & Biometric Studio`;
   }, []);
 
   // Google Drive Integration States
@@ -6558,8 +6559,11 @@ const App: React.FC = () => {
               <h1 className="text-sm font-semibold text-white tracking-tight leading-none">
                 NKI Studio
               </h1>
-              <span className="text-[11px] font-mono text-primary-400 border-l border-white/10 pl-2 leading-none hidden sm:inline">
-                M4.3
+              <span
+                className="text-[11px] font-mono text-primary-400 border-l border-white/10 pl-2 leading-none hidden sm:inline"
+                title={BUILD_SHA ? `Build #${BUILD_SHA}` : undefined}
+              >
+                v{APP_VERSION}
               </span>
             </div>
           </div>

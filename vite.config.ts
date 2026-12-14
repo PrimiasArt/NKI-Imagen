@@ -1,7 +1,23 @@
+import fs from 'fs';
 import path from 'path';
+import { execSync } from 'child_process';
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
+
+const pkgJson = JSON.parse(fs.readFileSync(path.resolve(__dirname, 'package.json'), 'utf-8'));
+const appVersion: string = pkgJson.version || '4.5.0';
+
+let buildSha = (process.env.VERCEL_GIT_COMMIT_SHA || '').slice(0, 7);
+if (!buildSha) {
+  try {
+    buildSha = execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] })
+      .toString()
+      .trim();
+  } catch {
+    buildSha = 'local';
+  }
+}
 
 export default defineConfig(({ mode }) => {
     const env = loadEnv(mode, '.', '');
@@ -13,7 +29,7 @@ export default defineConfig(({ mode }) => {
       plugins: [
         react(),
         VitePWA({
-          registerType: 'prompt',
+          registerType: 'autoUpdate',
           injectRegister: 'auto',
           includeAssets: [
             'favicon.ico',
@@ -27,11 +43,11 @@ export default defineConfig(({ mode }) => {
             '256x256.png'
           ],
           manifest: {
-            name: 'NKI Studio v4.3 - NKI Standalone Studio - Next-gen Kinetic Integration',
-            short_name: 'NKI Studio v4.3',
-            description: 'Chuyên gia xử lý ảnh, tạo ảnh JSON, phân tích và biến thể tư thế với Gemini AI',
-            theme_color: '#0a0f1a',
-            background_color: '#0a0f1a',
+            name: `NKI Studio v${appVersion} - Optical Darkroom & Biometric Studio`,
+            short_name: `NKI Studio v${appVersion}`,
+            description: 'Chuyên gia xử lý ảnh, Biometric Core đa góc, tạo ảnh JSON và hậu kỳ quang học với Gemini AI',
+            theme_color: '#0B0B0C',
+            background_color: '#0B0B0C',
             display: 'standalone',
             orientation: 'any',
             scope: '/',
@@ -56,6 +72,8 @@ export default defineConfig(({ mode }) => {
             ]
           },
           workbox: {
+            skipWaiting: true,
+            clientsClaim: true,
             maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
             globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
             cleanupOutdatedCaches: true,
@@ -109,7 +127,8 @@ export default defineConfig(({ mode }) => {
       define: {
         'process.env.API_KEY': JSON.stringify(env.GEMINI_API_KEY || env.API_KEY || ''),
         'process.env.GEMINI_API_KEY': JSON.stringify(env.GEMINI_API_KEY || env.API_KEY || ''),
-        '__APP_VERSION__': JSON.stringify('4.3.0'),
+        '__APP_VERSION__': JSON.stringify(appVersion),
+        '__BUILD_SHA__': JSON.stringify(buildSha),
         '__BUILD_TIME__': JSON.stringify(new Date().toISOString()),
         '__GITHUB_REPO__': JSON.stringify('https://github.com/PrimiasArt/NKI-Imagen')
       },

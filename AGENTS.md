@@ -7,7 +7,8 @@ description: Quy trình làm việc và deploy cho dự án NKI Imagen (Vercel w
 1. **Không khởi chạy Local Dev Server**:
    - **KHÔNG** tự động chạy `npm run dev`, `vite`, hoặc bất kỳ máy chủ ảo local nào (`localhost:3000`), vì người dùng kiểm thử trực tiếp trên bản web deploy tại **https://nki-imagen.vercel.app**.
 
-2. **Quy trình Kiểm tra & Triển khai (Build & Push to Vercel)**:
+2. **Quy trình Kiểm tra, Tăng Phiên Bản & Triển khai (Bump Version, Build & Push to Vercel)**:
+   - Trước mỗi đợt đẩy bản cập nhật tính năng/giao diện lên GitHub, luôn tăng số `"version"` trong `package.json` (ví dụ `4.5.0` → `4.5.1` hoặc `4.6.0` tùy mức độ thay đổi) để `vite.config.ts` tự động nhúng `APP_VERSION` mới vào Header, Settings và PWA Service Worker.
    - Sau khi chỉnh sửa mã nguồn TypeScript/React, luôn chạy lệnh kiểm tra biên dịch:
      ```powershell
      npm.cmd run build

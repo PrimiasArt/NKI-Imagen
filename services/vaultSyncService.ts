@@ -1,4 +1,5 @@
 import { CharacterPersona } from '../types';
+import { APP_VERSION } from './updateService';
 import {
   getCharacterPersonas,
   ensurePersonasLoaded,
@@ -121,9 +122,9 @@ export async function exportCharacterVaultToJson(): Promise<void> {
 
   const personas = await ensurePersonasLoaded();
   const payload = {
-    app: 'NKI Studio Imagen v4.3',
+    app: `NKI Studio Imagen v${APP_VERSION}`,
     format: 'CharacterModelVault_BiometricCore',
-    version: '4.3.0',
+    version: APP_VERSION,
     exportedAt: Date.now(),
     exportedAtFormatted: new Date().toLocaleString('vi-VN'),
     totalCharacters: personas.length,
@@ -312,9 +313,9 @@ async function performCharacterVaultDriveSync(token: string): Promise<VaultSyncR
 
   // 5. Upload / Update merged JSON back to Google Drive (with correct parameter order!)
   const payload = {
-    app: 'NKI Studio Imagen v4.3',
+    app: `NKI Studio Imagen v${APP_VERSION}`,
     format: 'CharacterModelVault_BiometricCore',
-    version: '4.3.0',
+    version: APP_VERSION,
     syncedAt: Date.now(),
     syncedAtFormatted: new Date().toLocaleString('vi-VN'),
     totalCharacters: finalList.length,

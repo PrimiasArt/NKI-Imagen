@@ -2,10 +2,12 @@ import React, { useState, useEffect } from 'react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 import { 
   APP_VERSION, 
+  BUILD_SHA,
   GITHUB_REPO, 
   checkGitHubUpdates, 
   RemoteUpdateInfo, 
   markCommitAsCurrent,
+  triggerSwUpdate,
   subscribeInstallPrompt,
   promptPwaInstall,
   isRunningStandalone 
@@ -64,7 +66,11 @@ export const UpdateNotificationToast: React.FC = () => {
       markCommitAsCurrent(githubUpdate.latestCommitSha);
     }
     try {
-      await updateServiceWorker(true);
+      if (needRefresh) {
+        await updateServiceWorker(true);
+      } else {
+        await triggerSwUpdate();
+      }
     } catch (e) {
       console.warn('[PWA] Update error, falling back to reload:', e);
       window.location.reload();
@@ -88,17 +94,17 @@ export const UpdateNotificationToast: React.FC = () => {
       {/* 1. TOAST THÔNG BÁO CẬP NHẬT 1-CLICK */}
       {hasUpdate && !isDismissed && (
         <div className="fixed bottom-6 right-6 z-[9999] max-w-md w-full animate-in slide-in-from-bottom-5 duration-300">
-          <div className="glass-card p-5 rounded-3xl border border-primary-500/40 shadow-2xl shadow-primary-950/60 bg-slate-950/90 backdrop-blur-2xl space-y-4">
-            <div className="flex items-start gap-3.5">
-              <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-primary-500 to-emerald-300 text-black flex items-center justify-center flex-none font-black text-xl shadow-lg shadow-primary-500/30 animate-pulse">
-                🚀
+          <div className="glass-card p-4 rounded-xl border border-primary-500/40 shadow-2xl bg-[#141417]/95 space-y-3.5">
+            <div className="flex items-start gap-3">
+              <div className="w-9 h-9 rounded-lg bg-primary-500/15 border border-primary-500/35 text-primary-300 flex items-center justify-center flex-none font-mono font-bold text-xs">
+                UPD
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center justify-between gap-2">
-                  <h4 className="text-sm font-black text-white flex items-center gap-1.5">
-                    <span>Đã có phiên bản mới!</span>
-                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-primary-500/20 text-primary-300 border border-primary-500/30">
-                      v{APP_VERSION}
+                  <h4 className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
+                    <span>Đã có bản cập nhật mới</span>
+                    <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-primary-500/15 text-primary-300 border border-primary-500/30">
+                      {githubUpdate?.latestCommitSha ? `#${githubUpdate.latestCommitSha}` : 'NEW'}
                     </span>
                   </h4>
                   <button 
@@ -111,28 +117,26 @@ export const UpdateNotificationToast: React.FC = () => {
                 </div>
                 <p className="text-xs text-white/70 mt-1 line-clamp-2">
                   {githubUpdate?.latestCommitMessage 
-                    ? `Nội dung: ${githubUpdate.latestCommitMessage}` 
-                    : 'Bản cập nhật tối ưu hiệu năng và bổ sung tính năng mới đã sẵn sàng tải.'}
+                    ? githubUpdate.latestCommitMessage.split('\n')[0]
+                    : 'Bản triển khai mới trên Vercel đã sẵn sàng áp dụng.'}
                 </p>
-                {githubUpdate?.latestCommitSha && (
-                  <p className="text-[10px] font-mono text-primary-400/80 mt-1">
-                    Commit: {githubUpdate.latestCommitSha}
-                  </p>
-                )}
+                <p className="text-[10px] font-mono text-zinc-400 mt-1">
+                  Đang chạy: v{APP_VERSION}{BUILD_SHA ? ` (#${BUILD_SHA})` : ''}
+                </p>
               </div>
             </div>
 
             <div className="flex items-center justify-end gap-2 pt-2 border-t border-white/10">
               <button
                 onClick={() => setIsDismissed(true)}
-                className="px-3 py-1.5 rounded-xl text-xs font-bold text-white/60 hover:text-white bg-white/5 hover:bg-white/10 transition-all"
+                className="px-3 py-1.5 rounded-lg text-xs font-semibold text-white/60 hover:text-white bg-white/5 hover:bg-white/10 border border-white/10 transition-colors"
               >
                 Để sau
               </button>
               <button
                 onClick={handleApplyUpdate}
                 disabled={isUpdating}
-                className="px-4 py-1.5 rounded-xl text-xs font-black uppercase tracking-wider text-black bg-gradient-to-r from-primary-400 to-emerald-400 hover:from-primary-300 hover:to-emerald-300 shadow-lg shadow-primary-500/20 active:scale-95 transition-all flex items-center gap-1.5"
+                className="px-4 py-1.5 rounded-lg text-xs font-semibold uppercase tracking-wider text-[#0B0B0C] bg-primary-500 hover:bg-primary-400 transition-colors flex items-center gap-1.5"
               >
                 {isUpdating ? (
                   <>
