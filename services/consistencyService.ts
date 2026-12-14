@@ -1,4 +1,4 @@
-import { CharacterPersona, ImagePromptJson } from '../types';
+import { CharacterPersona, ImagePromptJson, IdentityLockMode, PersonaPhotoMeta } from '../types';
 import { getGeminiClient, compressBase64Image, prepareInlineData, callWithRetry } from './geminiService';
 import { getStudioModelConfig } from './modelConfigService';
 import { getPersonasDB, savePersonasDB } from './indexedDbService';
@@ -6,6 +6,7 @@ import { getPersonasDB, savePersonasDB } from './indexedDbService';
 const STORAGE_KEY_PERSONAS = 'nki_character_personas';
 const STORAGE_KEY_ACTIVE_ID = 'nki_active_persona_id';
 const STORAGE_KEY_LOCK_ENABLED = 'nki_persona_lock_enabled';
+const STORAGE_KEY_LOCK_MODE = 'nki_persona_lock_mode';
 const STORAGE_KEY_DELETED_TOMBSTONES = 'nki_deleted_persona_tombstones';
 
 // Default starter personas to give users immediate value
@@ -177,8 +178,8 @@ if (typeof window !== 'undefined') {
  */
 export async function compressFileToBase64(
   file: File,
-  maxDim = 1024,
-  quality = 0.85
+  maxDim = 1408,
+  quality = 0.90
 ): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -333,6 +334,86 @@ export function setConsistencyLockEnabled(enabled: boolean): void {
   window.dispatchEvent(new CustomEvent('nki_consistency_lock_toggled', { detail: enabled }));
 }
 
+export function getActiveIdentityLockMode(): IdentityLockMode {
+  if (typeof window === 'undefined') return 'face_only';
+  const stored = localStorage.getItem(STORAGE_KEY_LOCK_MODE);
+  if (stored === 'face_only' || stored === 'face_hair_body' || stored === 'full_continuity') {
+    return stored;
+  }
+  return 'face_only';
+}
+
+export function setActiveIdentityLockMode(mode: IdentityLockMode): void {
+  if (typeof window === 'undefined') return;
+  localStorage.setItem(STORAGE_KEY_LOCK_MODE, mode);
+  const active = getActivePersona();
+  if (active && active.lockMode !== mode) {
+    saveCharacterPersona({ ...active, lockMode: mode });
+  }
+  window.dispatchEvent(new CustomEvent('nki_identity_lock_mode_changed', { detail: mode }));
+}
+
+export function togglePinPersonaPhoto(
+  personaId: string,
+  fingerprint: string,
+  defaultMeta?: Partial<PersonaPhotoMeta>
+): CharacterPersona | null {
+  const current = getCharacterPersonas();
+  const persona = current.find(p => p.id === personaId);
+  if (!persona || !fingerprint) return null;
+
+  const existingIndex = { ...(persona.photoIndex || {}) };
+  const prev = existingIndex[fingerprint];
+  const nextPinned = !(prev?.isPinned);
+
+  existingIndex[fingerprint] = {
+    fingerprint,
+    angle: prev?.angle || defaultMeta?.angle || 'front_id',
+    framing: prev?.framing || defaultMeta?.framing || 'close_up',
+    cleanScore: prev?.cleanScore ?? defaultMeta?.cleanScore ?? 90,
+    faceBox: prev?.faceBox || defaultMeta?.faceBox,
+    isSynthetic: prev?.isSynthetic ?? defaultMeta?.isSynthetic,
+    label: prev?.label || defaultMeta?.label,
+    indexedAt: prev?.indexedAt || Date.now(),
+    isPinned: nextPinned
+  };
+
+  const updated: CharacterPersona = {
+    ...persona,
+    photoIndex: existingIndex
+  };
+  saveCharacterPersona(updated);
+  return updated;
+}
+
+export function upsertPersonaPhotoMeta(
+  personaId: string,
+  entries: Record<string, PersonaPhotoMeta>
+): CharacterPersona | null {
+  const current = getCharacterPersonas();
+  const persona = current.find(p => p.id === personaId);
+  if (!persona) return null;
+
+  const mergedIndex: Record<string, PersonaPhotoMeta> = { ...(persona.photoIndex || {}) };
+  for (const [fp, incoming] of Object.entries(entries)) {
+    const existing = mergedIndex[fp];
+    mergedIndex[fp] = {
+      ...existing,
+      ...incoming,
+      isPinned: incoming.isPinned ?? existing?.isPinned,
+      isSynthetic: incoming.isSynthetic ?? existing?.isSynthetic,
+      faceBox: incoming.faceBox || existing?.faceBox
+    };
+  }
+
+  const updated: CharacterPersona = {
+    ...persona,
+    photoIndex: mergedIndex
+  };
+  saveCharacterPersona(updated);
+  return updated;
+}
+
 export function getActivePersona(): CharacterPersona | null {
   const id = getActivePersonaId();
   if (!id) return null;
@@ -341,35 +422,62 @@ export function getActivePersona(): CharacterPersona | null {
 }
 
 /**
- * Injects character persona attributes into the prompt JSON while keeping scene details intact.
+ * Injects character persona attributes into the prompt JSON according to the 3 Identity Lock Modes:
+ * - 'face_only': Anchors strictly craniofacial identity & skin undertone; leaves hair, outfit, and scene palette 100% free!
+ * - 'face_hair_body': Anchors facial anatomy + hair + body proportions; leaves outfit and scene palette free!
+ * - 'full_continuity': Anchors face + hair + body + signature outfit + color palette for multi-shot storyboards.
  */
-export function injectPersonaIntoPrompt(prompt: ImagePromptJson, persona: CharacterPersona): ImagePromptJson {
-  const personaDesc = `${persona.gender}, ${persona.ageRange}, ${persona.bodyType ? `${persona.bodyType}, ` : ''}${persona.faceFeatures}, with ${persona.hairStyle}, wearing ${persona.signatureOutfit}`;
+export function injectPersonaIntoPrompt(
+  prompt: ImagePromptJson,
+  persona: CharacterPersona,
+  lockMode?: IdentityLockMode
+): ImagePromptJson {
+  const effectiveMode: IdentityLockMode = lockMode || persona.lockMode || getActiveIdentityLockMode();
+  const bio = persona.biometricProfile;
 
-  // Preserve existing scene while anchoring the character
-  let mergedSubject = prompt.subject.trim();
-  if (!mergedSubject.includes(persona.name) && !mergedSubject.toLowerCase().includes(persona.gender.toLowerCase())) {
-    mergedSubject = `${persona.name} (${personaDesc}), ${mergedSubject}`;
-  } else if (!mergedSubject.includes(persona.faceFeatures)) {
-    mergedSubject = `${mergedSubject}. Character consistency: ${personaDesc}`;
+  const coreFaceDesc = bio?.summaryDescriptor
+    ? bio.summaryDescriptor
+    : `${persona.gender}, ${persona.ageRange}, ${persona.faceFeatures}`;
+
+  let personaDesc = coreFaceDesc;
+  if (effectiveMode === 'face_hair_body') {
+    personaDesc = `${coreFaceDesc}${persona.bodyType ? `, body stature: ${persona.bodyType}` : ''}${persona.hairStyle ? `, hair: ${persona.hairStyle}` : ''}`;
+  } else if (effectiveMode === 'full_continuity') {
+    personaDesc = `${coreFaceDesc}${persona.bodyType ? `, body stature: ${persona.bodyType}` : ''}${persona.hairStyle ? `, hair: ${persona.hairStyle}` : ''}${persona.signatureOutfit ? `, wearing ${persona.signatureOutfit}` : ''}`;
   }
 
-  // Anchor color palette if persona has a specific palette
+  // Preserve existing scene/wardrobe while anchoring the character identity cleanly
+  let mergedSubject = prompt.subject.trim();
+  if (!mergedSubject) {
+    mergedSubject = `${persona.name} (${personaDesc})`;
+  } else if (!mergedSubject.includes(persona.name)) {
+    mergedSubject = `${persona.name} (${personaDesc}). Scene & styling: ${mergedSubject}`;
+  }
+
+  // Only override/merge color palette in full_continuity mode (never contaminate new scenes in face_only / face_hair_body!)
   let mergedPalette = prompt.color_palette.trim();
-  if (persona.colorPalette && !mergedPalette.includes(persona.colorPalette)) {
+  if (effectiveMode === 'full_continuity' && persona.colorPalette && !mergedPalette.includes(persona.colorPalette)) {
     mergedPalette = mergedPalette ? `${mergedPalette}, ${persona.colorPalette}` : persona.colorPalette;
   }
 
-  // Anchor additional details with persona identity seed
+  let mergedSkin = prompt.skin_texture.trim();
+  if (bio?.undertone && !mergedSkin.toLowerCase().includes(bio.undertone.toLowerCase())) {
+    mergedSkin = mergedSkin
+      ? `${mergedSkin}, authentic ${bio.undertone} skin undertone`
+      : `Natural human skin with subtle visible pores, authentic ${bio.undertone} skin undertone`;
+  }
+
+  // Anchor additional details with persona identity lock tag
   let mergedDetails = prompt.additional_details.trim();
-  const identityTag = `[Character Identity Lock: ${persona.name}]`;
-  if (!mergedDetails.includes(identityTag)) {
+  const identityTag = `[Biometric Identity Lock (${effectiveMode}): ${persona.name}]`;
+  if (!mergedDetails.includes(persona.name)) {
     mergedDetails = mergedDetails ? `${identityTag} ${mergedDetails}` : identityTag;
   }
 
   return {
     ...prompt,
     subject: mergedSubject,
+    skin_texture: mergedSkin || prompt.skin_texture,
     color_palette: mergedPalette,
     additional_details: mergedDetails
   };
@@ -486,17 +594,18 @@ export async function analyzeModelFaceTraits(photoBase64: string): Promise<Parti
     const compressed = await compressBase64Image(photoBase64, 1024, 0.85);
     const inlineData = prepareInlineData(compressed, 'image/jpeg');
 
-    const promptText = `Analyze the person in this photo to create an AI Character Model profile for photorealistic generation consistency.
+    const promptText = `You are a Forensic Craniofacial Anatomist. Inspect the person in this photo objectively without flattering beauty clichés.
+Measure real proportions (upper/mid/lower facial thirds, cheekbone-to-jaw width, eye spacing, eyelid fold type, nasal dorsum height & alar width, philtrum length, lip thickness ratio, permanent moles/dimples).
 Return ONLY valid JSON matching this exact structure:
 {
-  "name": "A creative model name (e.g. 'Aria Vance', 'Linh Dan', 'Liam O\\u0027Connor')",
-  "gender": "Nữ | Nam | Non-binary",
-  "ageRange": "e.g. '22-25 tuổi', 'Late 20s', '30-35 tuổi'",
-  "faceFeatures": "Detailed distinctive facial structure: jawline, cheekbones, nose bridge, eye shape & color, lips, skin marks/freckles/dimples",
-  "hairStyle": "Hair color, length, texture, styling or bangs",
-  "bodyType": "Vóc dáng người mẫu: e.g. 'Thon thả chuẩn Runway', 'Khỏe khoắn thể thao', 'Thanh tú nhỏ nhắn', 'Đầy đặn quyến rũ'",
-  "signatureOutfit": "Characteristic wardrobe style or aesthetic that complements them",
-  "colorPalette": "Harmonious 3-4 color tones suited to their undertone"
+  "name": "Suggested model name",
+  "gender": "Female | Male | Non-binary",
+  "ageRange": "Estimated age range (e.g. '23-26 tuổi')",
+  "faceFeatures": "Objective anatomical facial measurements, eye fold & spacing, nose bridge & tip shape, lip ratio, chin & jaw width, permanent marks",
+  "hairStyle": "Exact hair color, hairline shape, parting, length, and strand texture",
+  "bodyType": "Objective stature & build in Vietnamese (VD: 'Nhỏ nhắn mảnh mai', 'Cân đối vai ngang', 'Cao gầy tỷ lệ người mẫu', 'Đầy đặn khỏe khoắn')",
+  "signatureOutfit": "Observed baseline wardrobe silhouette",
+  "colorPalette": "3-4 neutral/complimentary tones suited to their true skin undertone"
 }`;
 
     const response = await callWithRetry(() => client.models.generateContent({

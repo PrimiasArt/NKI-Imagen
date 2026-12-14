@@ -64,10 +64,28 @@ function mergeTwoPersonas(localP: CharacterPersona, cloudP: CharacterPersona): {
 
   const bestBio = useCloudBio ? cloudP.biometricProfile : localP.biometricProfile;
 
+  // Merge per-photo biometric index & user-pinned master anchor flags keyed by fingerprint
+  const olderIndex = older.photoIndex || {};
+  const newerIndex = newer.photoIndex || {};
+  const mergedPhotoIndex: NonNullable<CharacterPersona['photoIndex']> = { ...olderIndex };
+  for (const [fp, meta] of Object.entries(newerIndex)) {
+    const prev = mergedPhotoIndex[fp];
+    mergedPhotoIndex[fp] = prev
+      ? {
+          ...prev,
+          ...meta,
+          isPinned: meta.isPinned ?? prev.isPinned,
+          faceBox: meta.faceBox || prev.faceBox
+        }
+      : meta;
+  }
+
   const merged: CharacterPersona = {
     ...older,
     ...newer,
     photos: combinedPhotos,
+    photoIndex: Object.keys(mergedPhotoIndex).length > 0 ? mergedPhotoIndex : undefined,
+    lockMode: newer.lockMode || older.lockMode || 'face_only',
     avatarImage: newer.avatarImage || older.avatarImage || combinedPhotos[0],
     biometricProfile: bestBio,
     biometricAnalysisCount: Math.max(localBioCount, cloudBioCount),

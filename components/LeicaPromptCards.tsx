@@ -1,6 +1,14 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { CharacterPersona, ImagePromptJson } from '../types';
-import { getCharacterPersonas } from '../services/consistencyService';
+import { CharacterPersona, ImagePromptJson, IdentityLockMode } from '../types';
+import {
+  getCharacterPersonas,
+  getActivePersonaId,
+  setActivePersonaId,
+  isConsistencyLockEnabled,
+  setConsistencyLockEnabled,
+  getActiveIdentityLockMode,
+  setActiveIdentityLockMode
+} from '../services/consistencyService';
 import { sanitizePromptJsonAntiAi } from '../services/antiAiCamouflageService';
 import { textToImagePromptJson } from '../services/geminiService';
 
@@ -91,19 +99,34 @@ const FILM_PALETTES = [
 
 export const LeicaPromptCards: React.FC<LeicaPromptCardsProps> = ({ value, onChange }) => {
   const [personas, setPersonas] = useState<CharacterPersona[]>(() => getCharacterPersonas());
-  const [lockedPersonaId, setLockedPersonaId] = useState<string | null>(null);
+  const [lockedPersonaId, setLockedPersonaId] = useState<string | null>(() =>
+    isConsistencyLockEnabled() ? getActivePersonaId() : null
+  );
+  const [lockMode, setLockMode] = useState<IdentityLockMode>(() => getActiveIdentityLockMode());
   const [smartIdea, setSmartIdea] = useState<string>('');
   const [isExpandingIdea, setIsExpandingIdea] = useState<boolean>(false);
   const [ideaFeedback, setIdeaFeedback] = useState<string | null>(null);
   const [showAdvancedFields, setShowAdvancedFields] = useState<boolean>(false);
 
   useEffect(() => {
-    const syncPersonas = () => setPersonas(getCharacterPersonas());
-    window.addEventListener('storage', syncPersonas);
-    window.addEventListener('focus', syncPersonas);
+    const syncAll = () => {
+      setPersonas(getCharacterPersonas());
+      setLockedPersonaId(isConsistencyLockEnabled() ? getActivePersonaId() : null);
+      setLockMode(getActiveIdentityLockMode());
+    };
+    window.addEventListener('storage', syncAll);
+    window.addEventListener('focus', syncAll);
+    window.addEventListener('nki_personas_updated', syncAll);
+    window.addEventListener('nki_active_persona_changed', syncAll);
+    window.addEventListener('nki_consistency_lock_toggled', syncAll);
+    window.addEventListener('nki_identity_lock_mode_changed', syncAll);
     return () => {
-      window.removeEventListener('storage', syncPersonas);
-      window.removeEventListener('focus', syncPersonas);
+      window.removeEventListener('storage', syncAll);
+      window.removeEventListener('focus', syncAll);
+      window.removeEventListener('nki_personas_updated', syncAll);
+      window.removeEventListener('nki_active_persona_changed', syncAll);
+      window.removeEventListener('nki_consistency_lock_toggled', syncAll);
+      window.removeEventListener('nki_identity_lock_mode_changed', syncAll);
     };
   }, []);
 
@@ -162,25 +185,46 @@ export const LeicaPromptCards: React.FC<LeicaPromptCardsProps> = ({ value, onCha
   const handleTogglePersona = (persona: CharacterPersona) => {
     if (lockedPersonaId === persona.id) {
       setLockedPersonaId(null);
+      setConsistencyLockEnabled(false);
+      window.dispatchEvent(new CustomEvent('nki_select_biometric_persona', { detail: { persona: null } }));
       return;
     }
-    setLockedPersonaId(persona.id);
-    const descriptor = [
-      `${persona.name} (${persona.gender}, ${persona.ageRange})`,
-      persona.bodyType,
-      persona.faceFeatures,
-      persona.hairStyle,
-      persona.signatureOutfit ? `wearing ${persona.signatureOutfit}` : '',
-    ]
-      .filter(Boolean)
-      .join(', ');
 
-    updateFields({
-      subject: descriptor,
-      skin_texture:
-        'Natural human skin with subtle visible pores, fine peach fuzz, authentic unretouched complexion',
-      color_palette: persona.colorPalette || parsed.color_palette,
-    });
+    const effectiveMode = persona.lockMode || lockMode;
+    setLockedPersonaId(persona.id);
+    setActivePersonaId(persona.id);
+    setConsistencyLockEnabled(true);
+    setLockMode(effectiveMode);
+    setActiveIdentityLockMode(effectiveMode);
+
+    // Sync actual Multi-Angle Pixel Reference Pack into App.tsx Biometric Core slot!
+    window.dispatchEvent(new CustomEvent('nki_select_biometric_persona', { detail: { persona } }));
+
+    // Only overwrite subject if empty or user is in full_continuity mode; in face_only, preserve user's custom wardrobe/scene!
+    const currentSubj = parsed.subject.trim();
+    if (!currentSubj || effectiveMode === 'full_continuity') {
+      const descriptor = [
+        `${persona.name} (${persona.gender}, ${persona.ageRange})`,
+        effectiveMode !== 'face_only' ? persona.bodyType : '',
+        persona.biometricProfile?.summaryDescriptor || persona.faceFeatures,
+        effectiveMode !== 'face_only' ? persona.hairStyle : '',
+        effectiveMode === 'full_continuity' && persona.signatureOutfit ? `wearing ${persona.signatureOutfit}` : '',
+      ]
+        .filter(Boolean)
+        .join(', ');
+
+      updateFields({
+        subject: descriptor,
+        skin_texture:
+          'Natural human skin with subtle visible pores, fine peach fuzz, authentic unretouched complexion',
+        ...(effectiveMode === 'full_continuity' && persona.colorPalette ? { color_palette: persona.colorPalette } : {}),
+      });
+    }
+  };
+
+  const handleChangeLockMode = (mode: IdentityLockMode) => {
+    setLockMode(mode);
+    setActiveIdentityLockMode(mode);
   };
 
   // Smart Unified Input: accepts either natural Vietnamese/English text OR pasted JSON
@@ -282,11 +326,16 @@ export const LeicaPromptCards: React.FC<LeicaPromptCardsProps> = ({ value, onCha
             <span className="font-mono text-[10px] text-primary-400">01</span>
             <span>Chủ Thể & Khóa Khuôn Mặt (Subject)</span>
           </label>
-          {lockedPersonaId && (
-            <span className="text-[10px] font-mono text-primary-300 bg-primary-500/15 border border-primary-500/30 px-2 py-0.5 rounded">
-              IDENTITY LOCKED
-            </span>
-          )}
+          {lockedPersonaId && (() => {
+            const lockedP = personas.find((x) => x.id === lockedPersonaId);
+            const count = lockedP?.photos?.length || (lockedP?.avatarImage ? 1 : 0);
+            const activeAngles = Math.min(4, Math.max(1, count));
+            return (
+              <span className="text-[10px] font-mono text-primary-300 bg-primary-500/15 border border-primary-500/30 px-2 py-0.5 rounded">
+                BIOMETRIC CORE · {activeAngles} GÓC NEO ({count} ẢNH)
+              </span>
+            );
+          })()}
         </div>
 
         {/* 1-Tap Persona Strip */}
@@ -306,7 +355,7 @@ export const LeicaPromptCards: React.FC<LeicaPromptCardsProps> = ({ value, onCha
                       ? 'bg-primary-500 text-[#0B0B0C] border-primary-400 font-semibold'
                       : 'bg-[#1A1A1F] hover:bg-[#222229] text-zinc-300 border-white/[0.07]'
                   }`}
-                  title={active ? 'Nhấp để bỏ khóa nhân vật này' : `Khóa đặc trưng khuôn mặt của ${p.name}`}
+                  title={active ? 'Nhấp để bỏ khóa nhân vật này' : `Khóa gương mặt & bộ ảnh đa góc của ${p.name}`}
                 >
                   {thumb ? (
                     <img src={thumb} alt={p.name} className="w-3.5 h-3.5 rounded-full object-cover" />
@@ -319,6 +368,36 @@ export const LeicaPromptCards: React.FC<LeicaPromptCardsProps> = ({ value, onCha
                 </button>
               );
             })}
+          </div>
+        )}
+
+        {/* 3-Mode Identity Lock Switch (Appears when a character is locked) */}
+        {lockedPersonaId && (
+          <div className="flex flex-wrap items-center justify-between gap-1.5 px-2 py-1.5 rounded-md bg-[#101013] border border-white/[0.06]">
+            <span className="text-[10px] font-mono text-zinc-400">Chế độ bám mẫu:</span>
+            <div className="inline-flex items-center gap-0.5 bg-[#17171B] p-0.5 rounded-md border border-white/[0.07]">
+              {(
+                [
+                  { id: 'face_only', label: 'Chỉ Mặt', tip: 'Khóa 100% gương mặt 1:1, tự do thay đổi kiểu tóc & trang phục theo prompt' },
+                  { id: 'face_hair_body', label: 'Mặt + Tóc + Dáng', tip: 'Khóa gương mặt, kiểu tóc & tỷ lệ vóc dáng, tự do đổi trang phục mới' },
+                  { id: 'full_continuity', label: 'Toàn Diện', tip: 'Khóa trọn mặt, tóc, dáng & trang phục đặc trưng cho chuỗi cảnh phim' },
+                ] as Array<{ id: IdentityLockMode; label: string; tip: string }>
+              ).map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => handleChangeLockMode(m.id)}
+                  title={m.tip}
+                  className={`px-2 py-0.5 rounded text-[10px] font-medium transition-colors border ${
+                    lockMode === m.id
+                      ? 'bg-[#222228] text-primary-300 border-primary-500/40 font-semibold'
+                      : 'text-zinc-400 hover:text-zinc-200 border-transparent'
+                  }`}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
           </div>
         )}
 

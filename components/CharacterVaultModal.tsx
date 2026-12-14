@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { CharacterPersona, BiometricProfile } from '../types';
+import { CharacterPersona, BiometricProfile, BiometricAngleTag, BiometricFramingTag } from '../types';
 import {
   getCharacterPersonas,
   ensurePersonasLoaded,
@@ -7,15 +7,25 @@ import {
   deleteCharacterPersona,
   getActivePersonaId,
   setActivePersonaId,
+  setConsistencyLockEnabled,
   addPhotoToPersona,
   addPhotosToPersona,
   updatePersonaDetails,
   removePhotoFromPersona,
   setPersonaAvatarPhoto,
+  togglePinPersonaPhoto,
+  upsertPersonaPhotoMeta,
   analyzeModelFaceTraits,
   compressFileToBase64
 } from '../services/consistencyService';
-import { synthesizeMultiPhotoBiometrics } from '../services/biometricCoreService';
+import {
+  synthesizeMultiPhotoBiometrics,
+  getImageFingerprint,
+  BIOMETRIC_ANGLE_LABELS,
+  SYNTHETIC_ANCHOR_PRESETS,
+  SyntheticAnchorPreset,
+  generateSyntheticBiometricAnchor
+} from '../services/biometricCoreService';
 import {
   exportCharacterVaultToJson,
   importCharacterVaultFromJson,
@@ -77,6 +87,24 @@ export const CharacterVaultModal: React.FC<CharacterVaultModalProps> = ({
   const [isUploadingPhotos, setIsUploadingPhotos] = useState(false);
   const [uploadStatusText, setUploadStatusText] = useState('');
   const [isDraggingPhotos, setIsDraggingPhotos] = useState(false);
+
+  // Biometric Core v2.0: Right-Column Sub-Tab, Album Angle Filter & Synthetic Angle/Pose Studio State
+  const [dossierTab, setDossierTab] = useState<'dossier' | 'angle_studio'>('dossier');
+  const [albumFilter, setAlbumFilter] = useState<'all' | 'pinned' | 'front' | 'oblique' | 'profile' | 'body'>('all');
+  const [selectedAnchorPresetId, setSelectedAnchorPresetId] = useState<string>('head_front_id');
+  const [customAnchorRequest, setCustomAnchorRequest] = useState<string>('');
+  const [anchorEngineModel, setAnchorEngineModel] = useState<string>('gemini-3.1-flash-lite-image');
+  const [isGeneratingAnchor, setIsGeneratingAnchor] = useState<boolean>(false);
+  const [generatedCandidates, setGeneratedCandidates] = useState<
+    Array<{
+      id: string;
+      dataUrl: string;
+      label: string;
+      angleTag: BiometricAngleTag;
+      framing: BiometricFramingTag;
+      pinnedToAlbum?: boolean;
+    }>
+  >([]);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const addPhotoInputRef = useRef<HTMLInputElement>(null);
@@ -190,12 +218,86 @@ export const CharacterVaultModal: React.FC<CharacterVaultModalProps> = ({
   const handleToggleActiveLock = (persona: CharacterPersona) => {
     if (activePersonaId === persona.id) {
       setActivePersonaId(null);
+      setConsistencyLockEnabled(false);
       setActivePersonaIdState(null);
+      window.dispatchEvent(new CustomEvent('nki_select_biometric_persona', { detail: { persona: null } }));
     } else {
       setActivePersonaId(persona.id);
+      setConsistencyLockEnabled(true);
       setActivePersonaIdState(persona.id);
+      window.dispatchEvent(new CustomEvent('nki_select_biometric_persona', { detail: { persona } }));
     }
     loadData();
+  };
+
+  const handleGenerateAngleCandidate = async (overridePreset?: SyntheticAnchorPreset) => {
+    if (!selectedPersona) return;
+    const presetToUse =
+      overridePreset || SYNTHETIC_ANCHOR_PRESETS.find(p => p.id === selectedAnchorPresetId);
+    if (!presetToUse && !customAnchorRequest.trim()) {
+      alert('Vui lòng chọn một góc mẫu hoặc nhập yêu cầu góc mặt / dáng đứng.');
+      return;
+    }
+
+    try {
+      setIsGeneratingAnchor(true);
+      const res = await generateSyntheticBiometricAnchor({
+        persona: selectedPersona,
+        preset: presetToUse,
+        customRequest: customAnchorRequest.trim() || undefined,
+        model: anchorEngineModel
+      });
+
+      setGeneratedCandidates(prev => [
+        {
+          id: `cand_${Date.now()}`,
+          dataUrl: res.imageDataUrl,
+          label: presetToUse ? presetToUse.label : (customAnchorRequest.trim() || 'Góc tùy chỉnh'),
+          angleTag: res.angleTag,
+          framing: res.framing,
+          pinnedToAlbum: false
+        },
+        ...prev
+      ]);
+    } catch (err: any) {
+      console.error('Lỗi tạo ảnh góc chuẩn:', err);
+      alert('Không thể tạo ảnh góc chuẩn: ' + (err?.message || err));
+    } finally {
+      setIsGeneratingAnchor(false);
+    }
+  };
+
+  const handlePinCandidateToAlbum = (candId: string) => {
+    if (!selectedPersona) return;
+    const cand = generatedCandidates.find(c => c.id === candId);
+    if (!cand || cand.pinnedToAlbum) return;
+
+    const fp = getImageFingerprint(cand.dataUrl);
+    addPhotoToPersona(selectedPersona.id, cand.dataUrl);
+    upsertPersonaPhotoMeta(selectedPersona.id, {
+      [fp]: {
+        fingerprint: fp,
+        angle: cand.angleTag,
+        framing: cand.framing,
+        cleanScore: 98,
+        isPinned: true,
+        isSynthetic: true,
+        label: cand.label,
+        indexedAt: Date.now()
+      }
+    });
+
+    setGeneratedCandidates(prev =>
+      prev.map(c => (c.id === candId ? { ...c, pinnedToAlbum: true } : c))
+    );
+    setPersonas(getCharacterPersonas());
+
+    const token = getAccessToken();
+    if (token) {
+      syncCharacterVaultWithGoogleDrive(token)
+        .then(res => setLastSyncedAtState(res.lastSyncedAt || Date.now()))
+        .catch(console.warn);
+    }
   };
 
   const handleDeletePersona = (id: string) => {
@@ -326,13 +428,19 @@ export const CharacterVaultModal: React.FC<CharacterVaultModalProps> = ({
 
     try {
       setIsSynthesizingBiometrics(true);
-      setSynthesizeStatusText(`Đang đối soát & phân tích đa góc chụp từ ${photos.length} ảnh...`);
+      setSynthesizeStatusText(`Đang lập chỉ mục lưới tiết kiệm token cho ${photos.length} ảnh...`);
 
-      const result = await synthesizeMultiPhotoBiometrics(photos, persona.name);
+      const result = await synthesizeMultiPhotoBiometrics(
+        photos,
+        persona.name,
+        persona.photoIndex,
+        (progressMsg) => setSynthesizeStatusText(progressMsg)
+      );
       
       const updatedPersona: CharacterPersona = {
         ...persona,
         ...result.personaTraits,
+        photoIndex: result.photoIndex,
         biometricProfile: result.biometricProfile,
         biometricAnalysisCount: result.sampleCount,
         biometricConfidence: result.confidenceScore,
@@ -1062,6 +1170,210 @@ export const CharacterVaultModal: React.FC<CharacterVaultModalProps> = ({
                   </div>
                 </div>
 
+                {/* Sub-Tab Switcher: Dossier & Album vs Biometric Angle & Pose Studio */}
+                <div className="flex flex-wrap items-center justify-between gap-2 p-1.5 rounded-lg bg-[#121215] border border-white/[0.08]">
+                  <div className="flex items-center gap-1 flex-wrap">
+                    <button
+                      type="button"
+                      onClick={() => setDossierTab('dossier')}
+                      className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors border ${
+                        dossierTab === 'dossier'
+                          ? 'bg-[#202025] text-primary-300 border-primary-500/40'
+                          : 'text-zinc-400 hover:text-white border-transparent'
+                      }`}
+                    >
+                      Hồ Sơ & Album Đa Góc ({selectedPersona.photos?.length || 0})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDossierTab('angle_studio')}
+                      className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors border flex items-center gap-1.5 ${
+                        dossierTab === 'angle_studio'
+                          ? 'bg-[#202025] text-primary-300 border-primary-500/40'
+                          : 'text-zinc-400 hover:text-white border-transparent'
+                      }`}
+                      title="Từ 1-3 ảnh mặt có sẵn, cho AI tạo thêm các ảnh góc mặt nghiêng, profile 90° hoặc dáng cơ thể chuẩn trên nền sạch để ghim vào kho mẫu"
+                    >
+                      <span>Xưởng Tạo Góc Mặt & Dáng Chuẩn</span>
+                      <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-primary-500/15 text-primary-300 border border-primary-500/30">
+                        AI Lab
+                      </span>
+                    </button>
+                  </div>
+
+                  <span className="text-[10px] font-mono text-zinc-500 px-2 hidden md:inline">
+                    Eco-Token: Tự rút 4 góc mặt 1:1 (~516 tok/lần chụp)
+                  </span>
+                </div>
+
+                {dossierTab === 'angle_studio' ? (
+                  /* BIOMETRIC ANGLE & POSE STUDIO (BOOTSTRAP MISSING ANGLES & BODY POSES) */
+                  <div className="space-y-4 animate-in fade-in duration-200">
+                    <div className="p-4 rounded-xl bg-[#131316] border border-white/10 space-y-4">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 border-b border-white/10">
+                        <div>
+                          <h4 className="text-xs font-bold text-white uppercase tracking-wider">
+                            Xưởng Sinh Ảnh Neo Góc Mặt & Góc Dáng Chuẩn (Studio Reference Lab)
+                          </h4>
+                          <p className="text-[11px] text-white/55 mt-0.5">
+                            AI học từ các ảnh mặt hiện có của <strong className="text-primary-300">{selectedPersona.name}</strong> để dựng ảnh góc mặt nghiêng hoặc góc dáng toàn thân trên phông nền Studio trung tính (không ám màu trang phục cũ). Tấm nào ưng ý hãy bấm <strong>Ghim Làm Neo Chuẩn</strong>.
+                          </p>
+                        </div>
+                        <select
+                          value={anchorEngineModel}
+                          onChange={(e) => setAnchorEngineModel(e.target.value)}
+                          className="bg-[#1A1A1F] border border-white/15 rounded-lg px-2.5 py-1.5 text-[11px] font-mono text-zinc-200 focus:outline-none flex-shrink-0"
+                          title="Chọn động cơ tạo ảnh góc chuẩn"
+                        >
+                          <option value="gemini-3.1-flash-lite-image">Flash 3.1 Lite (Tiết kiệm)</option>
+                          <option value="gemini-3.1-flash-image">Flash 3.1 HQ</option>
+                          <option value="gemini-3-pro-image">Pro 3 HQ</option>
+                        </select>
+                      </div>
+
+                      {/* 1. Headshot Angle Presets */}
+                      <div className="space-y-1.5">
+                        <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-400 block">
+                          01 · Chọn Góc Mặt Chuẩn Nền Sạch (1:1 Headshot Anchors):
+                        </span>
+                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                          {SYNTHETIC_ANCHOR_PRESETS.filter(p => p.category === 'headshot').map(preset => {
+                            const active = selectedAnchorPresetId === preset.id;
+                            return (
+                              <button
+                                key={preset.id}
+                                type="button"
+                                onClick={() => setSelectedAnchorPresetId(preset.id)}
+                                className={`p-2.5 rounded-lg border text-left transition-colors flex items-center justify-between gap-2 ${
+                                  active
+                                    ? 'bg-primary-500/15 border-primary-400/60 text-primary-300 font-semibold'
+                                    : 'bg-[#1A1A1F] border-white/[0.08] text-zinc-300 hover:border-white/20'
+                                }`}
+                              >
+                                <span className="text-[11px] truncate">{preset.label}</span>
+                                <span className="text-[9px] font-mono opacity-75 flex-none">
+                                  {BIOMETRIC_ANGLE_LABELS[preset.angleTag]?.short}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {/* 2. Body & Pose Angle Presets */}
+                      <div className="space-y-1.5">
+                        <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-400 block">
+                          02 · Chọn Góc Dáng & Tỷ Lệ Cơ Thể (3:4 Body Proportion Anchors):
+                        </span>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+                          {SYNTHETIC_ANCHOR_PRESETS.filter(p => p.category === 'body_pose').map(preset => {
+                            const active = selectedAnchorPresetId === preset.id;
+                            return (
+                              <button
+                                key={preset.id}
+                                type="button"
+                                onClick={() => setSelectedAnchorPresetId(preset.id)}
+                                className={`p-2.5 rounded-lg border text-left transition-colors flex items-center justify-between gap-2 ${
+                                  active
+                                    ? 'bg-primary-500/15 border-primary-400/60 text-primary-300 font-semibold'
+                                    : 'bg-[#1A1A1F] border-white/[0.08] text-zinc-300 hover:border-white/20'
+                                }`}
+                              >
+                                <span className="text-[11px] truncate">{preset.label}</span>
+                                <span className="text-[9px] font-mono opacity-75 flex-none">3:4</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {/* 3. Custom Angle / Hair / Pose Instruction + Generate CTA */}
+                      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-1">
+                        <input
+                          type="text"
+                          value={customAnchorRequest}
+                          onChange={(e) => setCustomAnchorRequest(e.target.value)}
+                          placeholder="Ghi chú thêm (tùy chọn): VD 'Tóc búi cao lộ rõ tai & xương hàm', 'Cười mỉm nhẹ', 'Cao 1m68 mảnh mai'..."
+                          className="flex-1 glass-input rounded-lg px-3 py-2 text-xs text-white placeholder-white/40 focus:outline-none"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => handleGenerateAngleCandidate()}
+                          disabled={isGeneratingAnchor || ((selectedPersona.photos?.length || 0) === 0 && !selectedPersona.avatarImage)}
+                          className="px-4 py-2 rounded-lg bg-primary-500 hover:bg-primary-400 text-[#0B0B0C] text-xs font-semibold transition-colors disabled:opacity-45 whitespace-nowrap flex items-center justify-center gap-2"
+                        >
+                          {isGeneratingAnchor ? (
+                            <>
+                              <div className="w-3.5 h-3.5 rounded-full border-2 border-[#0B0B0C] border-t-transparent animate-spin" />
+                              <span>Đang dựng góc chuẩn...</span>
+                            </>
+                          ) : (
+                            <span>Tạo Ảnh Góc Này</span>
+                          )}
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Generated Anchor Candidates Review Strip */}
+                    {generatedCandidates.length > 0 && (
+                      <div className="space-y-2.5">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[11px] font-bold text-white uppercase tracking-wider">
+                            Kết Quả Vừa Dựng ({generatedCandidates.length}) — Kiểm tra & Ghim tấm giống nhất vào Album
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setGeneratedCandidates([])}
+                            className="text-[11px] text-zinc-400 hover:text-white"
+                          >
+                            Xóa danh sách tạm
+                          </button>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                          {generatedCandidates.map(cand => (
+                            <div
+                              key={cand.id}
+                              className="rounded-xl overflow-hidden border border-white/15 bg-[#131316] flex flex-col"
+                            >
+                              <div className="aspect-square bg-black/40 relative overflow-hidden">
+                                <img src={cand.dataUrl} alt={cand.label} className="w-full h-full object-cover" />
+                                <span className="absolute top-2 left-2 px-2 py-0.5 rounded bg-black/75 text-primary-300 font-mono text-[9px] border border-white/15">
+                                  {BIOMETRIC_ANGLE_LABELS[cand.angleTag]?.short}
+                                </span>
+                              </div>
+                              <div className="p-2.5 space-y-2">
+                                <div className="text-[11px] font-semibold text-white truncate">{cand.label}</div>
+                                <div className="flex items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    disabled={cand.pinnedToAlbum}
+                                    onClick={() => handlePinCandidateToAlbum(cand.id)}
+                                    className={`flex-1 py-1.5 px-2 rounded-md text-[11px] font-semibold transition-colors ${
+                                      cand.pinnedToAlbum
+                                        ? 'bg-white/10 text-primary-300 border border-primary-500/30 cursor-default'
+                                        : 'bg-primary-500 hover:bg-primary-400 text-[#0B0B0C]'
+                                    }`}
+                                  >
+                                    {cand.pinnedToAlbum ? '✓ Đã Ghim Vào Album' : 'Ghim Làm Neo Chuẩn'}
+                                  </button>
+                                  <a
+                                    href={cand.dataUrl}
+                                    download={`${selectedPersona.name}_${cand.angleTag}.png`}
+                                    className="px-2.5 py-1.5 rounded-md bg-[#1C1C22] hover:bg-[#25252D] border border-white/10 text-[11px] text-zinc-300"
+                                    title="Tải ảnh này về máy"
+                                  >
+                                    ↓
+                                  </a>
+                                </div>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                <>
                 {/* EDIT MODE FORM VS DISPLAY DOSSIER */}
                 {isEditingSelected ? (
                   <div className="p-4 rounded-xl bg-slate-950/80 border border-primary-500/30 space-y-4 animate-in fade-in duration-200">
@@ -1336,15 +1648,25 @@ export const CharacterVaultModal: React.FC<CharacterVaultModalProps> = ({
                         </div>
                       </div>
 
-                      {/* Diffusion Prompt Conditioning Descriptor */}
-                      <div className="p-3 rounded-lg bg-black/40 border border-white/10 text-[11px] text-white/75 space-y-1">
-                        <div className="flex items-center justify-between">
-                          <span className="text-primary-300 font-bold uppercase tracking-wider text-[9.5px]">Chỉ Thị Biometric Diffusion Anchor:</span>
-                          <span className="text-[9px] text-white/40 font-mono">Đồng bộ mọi máy qua Drive / JSON</span>
+                      {/* Diffusion Prompt Conditioning Descriptor & Anti-Drift Guards */}
+                      <div className="p-3 rounded-lg bg-black/40 border border-white/10 text-[11px] text-white/75 space-y-1.5">
+                        <div className="flex items-center justify-between flex-wrap gap-1">
+                          <span className="text-primary-300 font-bold uppercase tracking-wider text-[9.5px]">Chỉ Thị Biometric Forensic Blueprint:</span>
+                          <span className="text-[9px] text-white/40 font-mono">Contact-Sheet Eco-Token · Đồng bộ Drive</span>
                         </div>
                         <p className="font-mono text-white/80 leading-relaxed text-[10.5px]">
                           {selectedPersona.biometricProfile.summaryDescriptor}
                         </p>
+                        {selectedPersona.biometricProfile.identityDriftGuards && selectedPersona.biometricProfile.identityDriftGuards.length > 0 && (
+                          <div className="pt-1.5 border-t border-white/5 flex flex-wrap gap-1">
+                            <span className="text-[9.5px] font-mono text-primary-300 mr-1">Chốt chống trôi nét:</span>
+                            {selectedPersona.biometricProfile.identityDriftGuards.map((g, gi) => (
+                              <span key={gi} className="text-[9.5px] font-mono px-1.5 py-0.5 rounded bg-white/[0.04] border border-white/10 text-zinc-300">
+                                {g}
+                              </span>
+                            ))}
+                          </div>
+                        )}
                       </div>
                     </div>
                   ) : (
@@ -1413,61 +1735,145 @@ export const CharacterVaultModal: React.FC<CharacterVaultModalProps> = ({
                     </div>
                   )}
 
+                  {/* Angle & Master Pin Filter Strip for Large 40+ Photo Albums */}
+                  {(selectedPersona.photos?.length || 0) > 0 && (() => {
+                    const pIdx = selectedPersona.photoIndex || {};
+                    const pinnedCount = (selectedPersona.photos || []).filter(ph => pIdx[getImageFingerprint(ph)]?.isPinned).length;
+                    return (
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <div className="flex items-center gap-1 flex-wrap">
+                          {[
+                            { id: 'all', label: `Tất cả (${selectedPersona.photos?.length || 0})` },
+                            { id: 'pinned', label: `Đã Ghim Neo (${pinnedCount})` },
+                            { id: 'front', label: 'Chính diện 0°' },
+                            { id: 'oblique', label: 'Góc 3/4' },
+                            { id: 'profile', label: 'Profile 90°' },
+                            { id: 'body', label: 'Toàn thân' },
+                          ].map(f => (
+                            <button
+                              key={f.id}
+                              type="button"
+                              onClick={() => setAlbumFilter(f.id as any)}
+                              className={`px-2 py-1 rounded-md text-[10px] font-mono border transition-colors ${
+                                albumFilter === f.id
+                                  ? 'bg-primary-500/15 text-primary-300 border-primary-500/40 font-semibold'
+                                  : 'bg-[#17171B] text-zinc-400 border-white/[0.08] hover:text-white'
+                              }`}
+                            >
+                              {f.label}
+                            </button>
+                          ))}
+                        </div>
+                        <span className="text-[10px] text-white/45">
+                          Gợi ý: Ghim 2–4 ảnh mặt rõ, nền sạch nhất làm Neo Chuẩn để khóa mặt tối ưu
+                        </span>
+                      </div>
+                    );
+                  })()}
+
                   {/* Photos Grid */}
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                     {selectedPersona.photos && selectedPersona.photos.length > 0 ? (
-                      selectedPersona.photos.map((photo, idx) => {
-                        const isAvatar = selectedPersona.avatarImage === photo;
-                        return (
-                          <div
-                            key={idx}
-                            className="group relative aspect-[3/4] rounded-xl overflow-hidden border border-white/15 bg-black/40 hover:border-primary-400 transition-colors"
-                          >
-                            <img src={photo} alt={`model-${idx}`} className="w-full h-full object-cover" />
-                            
-                            {isAvatar && (
-                              <span className="absolute top-2 left-2 px-2 py-0.5 rounded bg-primary-500 text-[#0B0B0C] font-mono font-bold text-[9px]">
-                                AVATAR
-                              </span>
-                            )}
+                      selectedPersona.photos
+                        .map((photo, idx) => ({ photo, idx, fp: getImageFingerprint(photo) }))
+                        .filter(({ fp }) => {
+                          if (albumFilter === 'all') return true;
+                          const meta = selectedPersona.photoIndex?.[fp];
+                          if (albumFilter === 'pinned') return !!meta?.isPinned;
+                          if (albumFilter === 'front') return meta?.angle === 'front_id';
+                          if (albumFilter === 'oblique') return meta?.angle === 'three_quarter_left' || meta?.angle === 'three_quarter_right' || meta?.angle === 'back_turn';
+                          if (albumFilter === 'profile') return meta?.angle === 'profile_left' || meta?.angle === 'profile_right';
+                          if (albumFilter === 'body') return meta?.framing === 'full_body' || meta?.angle === 'full_body';
+                          return true;
+                        })
+                        .map(({ photo, idx, fp }) => {
+                          const isAvatar = selectedPersona.avatarImage === photo;
+                          const meta = selectedPersona.photoIndex?.[fp];
+                          const isPinned = !!meta?.isPinned;
+                          const angleShort = meta?.angle ? BIOMETRIC_ANGLE_LABELS[meta.angle]?.short : null;
 
-                            {/* Hover Actions Overlay */}
-                            <div className="leica-darkroom-keep absolute inset-0 bg-black/75 backdrop-blur-sm opacity-0 group-hover:opacity-100 transition-opacity flex flex-col justify-end p-2.5 gap-1.5">
-                              {onSelectAsBiometricCore && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleSelectCore(photo)}
-                                  className="w-full py-1.5 px-2 rounded-md bg-primary-500 hover:bg-primary-400 text-[#0B0B0C] font-semibold text-[10px] transition-colors"
-                                >
-                                  Dùng Làm Core
-                                </button>
+                          return (
+                            <div
+                              key={`${fp}_${idx}`}
+                              className={`group relative aspect-[3/4] rounded-xl overflow-hidden border bg-black/40 transition-colors ${
+                                isPinned
+                                  ? 'border-primary-400 ring-1 ring-primary-400/40'
+                                  : 'border-white/15 hover:border-primary-400/60'
+                              }`}
+                            >
+                              <img src={photo} alt={`model-${idx}`} className="w-full h-full object-cover" />
+                              
+                              <div className="absolute top-2 left-2 flex flex-col gap-1">
+                                {isAvatar && (
+                                  <span className="px-1.5 py-0.5 rounded bg-primary-500 text-[#0B0B0C] font-mono font-bold text-[8.5px]">
+                                    AVATAR
+                                  </span>
+                                )}
+                                {isPinned && (
+                                  <span className="px-1.5 py-0.5 rounded bg-[#141417]/90 text-primary-300 border border-primary-400/60 font-mono font-bold text-[8.5px]">
+                                    NEO CHUẨN
+                                  </span>
+                                )}
+                              </div>
+
+                              {angleShort && (
+                                <span className="absolute top-2 right-2 px-1.5 py-0.5 rounded bg-black/70 text-zinc-200 border border-white/15 font-mono text-[8.5px]">
+                                  {angleShort}
+                                </span>
                               )}
-                              {!isAvatar && (
+
+                              {/* Hover Actions Overlay */}
+                              <div className="leica-darkroom-keep absolute inset-0 bg-black/75 backdrop-blur-sm opacity-0 group-hover:opacity-100 transition-opacity flex flex-col justify-end p-2.5 gap-1.5">
                                 <button
                                   type="button"
                                   onClick={() => {
-                                    setPersonaAvatarPhoto(selectedPersona.id, photo);
+                                    togglePinPersonaPhoto(selectedPersona.id, fp);
                                     setPersonas(getCharacterPersonas());
                                   }}
-                                  className="w-full py-1 px-2 rounded-md bg-white/15 hover:bg-white/25 text-white font-medium text-[10px] transition-colors"
+                                  className={`w-full py-1 px-2 rounded-md font-semibold text-[10px] transition-colors border ${
+                                    isPinned
+                                      ? 'bg-white/15 text-primary-200 border-primary-400/50 hover:bg-white/25'
+                                      : 'bg-primary-500/25 hover:bg-primary-500/40 text-primary-200 border-primary-400/40'
+                                  }`}
+                                  title="Ảnh được Ghim Neo Chuẩn luôn được ưu tiên rút trích số 1 khi tạo ảnh"
                                 >
-                                  Đặt Làm Avatar
+                                  {isPinned ? 'Bỏ Ghim Neo' : 'Ghim Neo Chuẩn'}
                                 </button>
-                              )}
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  removePhotoFromPersona(selectedPersona.id, idx);
-                                  setPersonas(getCharacterPersonas());
-                                }}
-                                className="w-full py-1 px-2 rounded-md bg-red-500/30 hover:bg-red-500/50 text-red-200 font-medium text-[10px] transition-colors"
-                              >
-                                Xóa Ảnh
-                              </button>
+                                {onSelectAsBiometricCore && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleSelectCore(photo)}
+                                    className="w-full py-1.5 px-2 rounded-md bg-primary-500 hover:bg-primary-400 text-[#0B0B0C] font-semibold text-[10px] transition-colors"
+                                  >
+                                    Dùng Làm Core
+                                  </button>
+                                )}
+                                {!isAvatar && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setPersonaAvatarPhoto(selectedPersona.id, photo);
+                                      setPersonas(getCharacterPersonas());
+                                    }}
+                                    className="w-full py-1 px-2 rounded-md bg-white/15 hover:bg-white/25 text-white font-medium text-[10px] transition-colors"
+                                  >
+                                    Đặt Làm Avatar
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    removePhotoFromPersona(selectedPersona.id, idx);
+                                    setPersonas(getCharacterPersonas());
+                                  }}
+                                  className="w-full py-1 px-2 rounded-md bg-red-500/30 hover:bg-red-500/50 text-red-200 font-medium text-[10px] transition-colors"
+                                >
+                                  Xóa Ảnh
+                                </button>
+                              </div>
                             </div>
-                          </div>
-                        );
-                      })
+                          );
+                        })
                     ) : (
                       <div className="col-span-full p-8 rounded-xl bg-white/[0.02] border border-dashed border-white/15 text-center space-y-2">
                         <p className="text-xs text-white/50">Model này chưa có ảnh trong album.</p>
@@ -1476,6 +1882,8 @@ export const CharacterVaultModal: React.FC<CharacterVaultModalProps> = ({
                     )}
                   </div>
                 </div>
+                </>
+                )}
               </div>
             ) : (
               <div className="h-full flex items-center justify-center text-white/40 text-xs">

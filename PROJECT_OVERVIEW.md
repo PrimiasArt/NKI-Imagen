@@ -64,10 +64,10 @@ f:\Project\NKI v4.3/
    - `goboProjectorService.ts`: Chiếu bóng sáng hoa văn qua cửa sổ / rèm cửa (Gobo).
    - `volumetricAtmosphereService.ts`: Hiệu ứng thời tiết sương mù, mưa tuyết, luồng sáng volumetric ray.
    - `photoStudioInstructionData.ts`: Cơ sở tri thức hướng dẫn sử dụng Studio chi tiết cho từng công cụ.
-4. **Nhân vật Nhất quán & Biometric**:
-   - `consistencyService.ts`: Khóa đặc trưng khuôn mặt nhân vật qua nhiều góc chụp.
-   - `biometricCoreService.ts` / `biometricMorphService.ts`: Trích xuất 15 chỉ số sinh trắc học khuôn mặt.
-   - `characterTurnaroundService.ts`: Tạo bộ ảnh xoay góc 360 độ (Front, Side, Back, 3/4).
+4. **Nhân vật Nhất quán & Biometric Core v2.0 (Eco-Token Multi-View)**:
+   - `consistencyService.ts`: Quản lý kho nhân vật đa ảnh trên IndexedDB, 3 chế độ khóa đồng bộ (`face_only`, `face_hair_body`, `full_continuity`) và Ghim Ảnh Neo Chuẩn (`isPinned`).
+   - `biometricCoreService.ts`: Lõi **Biometric Core v2.0** — lập chỉ mục album lớn (40+ ảnh) bằng Contact-Sheet tiết kiệm ~95% token, tự trích xuất ảnh cận mặt `1:1` (`512x512` = 1 tile ~258 token), đóng gói 4 góc mặt vào 1 tấm Multi-View Sheet, Xưởng sinh góc mặt/góc dáng chuẩn (`generateSyntheticBiometricAnchor`) và Khóa Nét Mặt 2 Lượt (`refineWideShotFaceBiometrics`).
+   - `biometricMorphService.ts` / `characterTurnaroundService.ts`: Biến đổi độ tuổi/biểu cảm và tạo bộ ảnh xoay 360 độ.
 5. **Video & Storyboard**:
    - `cinematicStoryboardService.ts`: Phân cảnh kịch bản điện ảnh, kết nối prompt cho Veo.
    - `talkingActorService.ts`: Tạo chuyển động khẩu hình và biểu cảm diễn viên.

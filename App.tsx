@@ -78,11 +78,19 @@ import {
   injectPersonaIntoPrompt,
   addPhotoToPersona,
   getCharacterPersonas,
-  compressFileToBase64
+  compressFileToBase64,
+  getActiveIdentityLockMode,
+  setActiveIdentityLockMode,
+  setActivePersonaId,
+  setConsistencyLockEnabled
 } from './services/consistencyService';
 import { decodePromptFromShareHash } from './services/promptSnapshotService';
-import { CharacterPersona, StoryboardShot, BiometricProfile, DualCharacterPairing } from './types';
-import { analyzeBiometricFaceCore, convertPersonaToBiometricProfile } from './services/biometricCoreService';
+import { CharacterPersona, StoryboardShot, BiometricProfile, DualCharacterPairing, IdentityLockMode } from './types';
+import {
+  analyzeBiometricFaceCore,
+  convertPersonaToBiometricProfile,
+  refineWideShotFaceBiometrics
+} from './services/biometricCoreService';
 import { generationQueue } from './services/generationQueueService';
 import { SynapticCoolingBanner } from './components/SynapticCoolingBanner';
 import { GenerationQueueDrawer, FloatingQueueIndicator } from './components/GenerationQueueDrawer';
@@ -3280,21 +3288,36 @@ const App: React.FC = () => {
   const [isPresetManagerModalOpen, setIsPresetManagerModalOpen] = useState(false);
 
   // --- v4.4 - v5.0 Upgrades State ---
-  // 1. Character & Style Consistency Lock
+  // 1. Character & Style Consistency Lock + Biometric Core v2.0 Unified State
   const [isConsistencyModalOpen, setIsConsistencyModalOpen] = useState(false);
   const [activePersona, setActivePersona] = useState<CharacterPersona | null>(() => getActivePersona());
   const [isConsistencyLockActive, setIsConsistencyLockActive] = useState<boolean>(() => isConsistencyLockEnabled());
+  const [identityLockMode, setIdentityLockMode] = useState<IdentityLockMode>(() => getActiveIdentityLockMode());
+  const [autoTwoStageFaceLock, setAutoTwoStageFaceLock] = useState<boolean>(false);
+  const [slotPersonas, setSlotPersonas] = useState<Record<string, CharacterPersona>>({});
+  const [refiningFaceIndex, setRefiningFaceIndex] = useState<number | null>(null);
 
   useEffect(() => {
     const handlePersonaChange = () => {
-      setActivePersona(getActivePersona());
-      setIsConsistencyLockActive(isConsistencyLockEnabled());
+      const latestActive = getActivePersona();
+      const lockOn = isConsistencyLockEnabled();
+      setActivePersona(latestActive);
+      setIsConsistencyLockActive(lockOn);
+      setIdentityLockMode(getActiveIdentityLockMode());
+      // Keep slotPersonas['refFace1'] refreshed if the active persona's album or biometric profile was updated in Vault
+      if (latestActive) {
+        setSlotPersonas(prev => (prev['refFace1']?.id === latestActive.id ? { ...prev, refFace1: latestActive } : prev));
+      }
     };
     window.addEventListener('nki_active_persona_changed', handlePersonaChange);
     window.addEventListener('nki_consistency_lock_toggled', handlePersonaChange);
+    window.addEventListener('nki_identity_lock_mode_changed', handlePersonaChange);
+    window.addEventListener('nki_personas_updated', handlePersonaChange);
     return () => {
       window.removeEventListener('nki_active_persona_changed', handlePersonaChange);
       window.removeEventListener('nki_consistency_lock_toggled', handlePersonaChange);
+      window.removeEventListener('nki_identity_lock_mode_changed', handlePersonaChange);
+      window.removeEventListener('nki_personas_updated', handlePersonaChange);
     };
   }, []);
 
@@ -3446,22 +3469,85 @@ const App: React.FC = () => {
       return next;
     });
 
+    setSlotPersonas(prev => {
+      const next = { ...prev };
+      if (image && persona) next[slot] = persona;
+      else delete next[slot];
+      return next;
+    });
+
     if (image) {
       if (biometric) {
         setSlotBiometricProfiles(prev => ({ ...prev, [slot]: biometric }));
       } else if (persona) {
         const converted = convertPersonaToBiometricProfile(persona);
         setSlotBiometricProfiles(prev => ({ ...prev, [slot]: converted }));
-      } else {
-        // Trigger background biometric scan if not yet scanned
-        handleScanBiometrics(slot, image, personaName);
       }
+      // Token-Saver: Do NOT fire automatic background Vision API scan on raw session drops;
+      // user can tap "Quét Vision" manually only when needed!
     } else {
       setSlotBiometricProfiles(prev => {
         const next = { ...prev };
         delete next[slot];
         return next;
       });
+    }
+  };
+
+  // Sync 1-Tap Character Chips in LeicaPromptCards directly into Biometric Core slot (eliminates Split-Brain Lock!)
+  useEffect(() => {
+    const handleSelectBiometricPersona = (e: Event) => {
+      const custom = e as CustomEvent<{ persona: CharacterPersona | null }>;
+      const p = custom.detail?.persona;
+      if (p) {
+        const primaryImg = p.avatarImage || p.photos?.[0] || null;
+        applySlotImage('refFace1', primaryImg, p.name, undefined, p);
+      } else {
+        applySlotImage('refFace1', null);
+      }
+    };
+    window.addEventListener('nki_select_biometric_persona', handleSelectBiometricPersona);
+    return () => window.removeEventListener('nki_select_biometric_persona', handleSelectBiometricPersona);
+  }, []);
+
+  const handleOnDemandFaceLock = async (src: string, idx: number) => {
+    const targetPersona = slotPersonas['refFace1'] || activePersona;
+    if (!targetPersona) {
+      showCleanToast('Vui lòng chọn hoặc khóa một Nhân Vật Mẫu trong Kho Mẫu trước khi chạy Khóa Nét Mặt.');
+      return;
+    }
+    try {
+      setRefiningFaceIndex(idx);
+      showCleanToast(`Đang tái tạo cận mặt 85mm cho ${targetPersona.name}...`);
+      const res = await refineWideShotFaceBiometrics({
+        generatedImageBase64: src,
+        persona: targetPersona,
+        model: selectedModel
+      });
+      setGeneratedImages(prev => {
+        const next = [...prev];
+        next.splice(idx, 0, res.refinedDataUrl);
+        return next;
+      });
+      let parsedPrompt = DEFAULT_JSON;
+      try { parsedPrompt = JSON.parse(jsonInput); } catch {}
+      addToGallery(
+        res.refinedDataUrl,
+        'JSON_TO_IMG',
+        `[Face Locked] ${targetPersona.name} - ${parsedPrompt.subject || 'Portrait'}`,
+        {
+          promptJson: parsedPrompt,
+          model: selectedModel,
+          aspectRatio,
+          imageSize,
+          twoStageFaceLocked: true
+        }
+      );
+      showCleanToast(`Đã khóa nét mặt 2 lượt thành công cho ${targetPersona.name}!`);
+    } catch (err: any) {
+      handleError(err);
+    } finally {
+      setRefiningFaceIndex(null);
     }
   };
 
@@ -4143,24 +4229,32 @@ const App: React.FC = () => {
       try {
           let parsed = JSON.parse(jsonInput);
 
-          // Inject Character Consistency into Prompt if Lock is active
-          if (isConsistencyLockActive && activePersona) {
-            parsed = injectPersonaIntoPrompt(parsed, activePersona);
+          // Resolve unified Biometric Core persona (from slot or active Consistency Lock)
+          const effectivePersona = !isMultiCharacter
+            ? (slotPersonas['refFace1'] || (isConsistencyLockActive ? activePersona : null))
+            : null;
+
+          // Inject Character Consistency into Prompt respecting the 3 Identity Lock Modes
+          if (effectivePersona) {
+            parsed = injectPersonaIntoPrompt(parsed, effectivePersona, identityLockMode);
           }
 
           savePromptToHistory(parsed, 'JSON_TO_IMG', parsed.subject);
           const getCleanB64 = (img: string | null) => img?.includes(',') ? img.split(',')[1] : (img || undefined);
-          const faceClean = !isMultiCharacter ? getCleanB64(refFaceImage1) : undefined;
+          const fallbackPersonaPhoto = effectivePersona?.avatarImage || effectivePersona?.photos?.[0] || null;
+          const faceClean = !isMultiCharacter ? getCleanB64(refFaceImage1 || fallbackPersonaPhoto) : undefined;
           const maleFaceClean = isMultiCharacter ? getCleanB64(refFaceImage1) : undefined;
           const femaleFaceClean = isMultiCharacter ? getCleanB64(refFaceImage2) : undefined;
-          const face1Profile = slotBiometricProfiles['refFace1'];
+          const face1Profile = slotBiometricProfiles['refFace1'] || (effectivePersona ? convertPersonaToBiometricProfile(effectivePersona) : undefined);
           const face2Profile = isMultiCharacter ? slotBiometricProfiles['refFace2'] : undefined;
-          const face1Name = slotPersonaNames['refFace1'];
+          const face1Name = slotPersonaNames['refFace1'] || effectivePersona?.name;
           const face2Name = slotPersonaNames['refFace2'];
+          const effectiveHairLock = useReferenceHair || identityLockMode === 'face_hair_body' || identityLockMode === 'full_continuity';
 
           const tasks = [];
           for (let v = 0; v < variantCount; v++) {
             const variantNumber = v + 1;
+            const effectiveSeed = advSeed >= 0 ? advSeed + v : undefined;
             tasks.push({
               type: 'json_to_img' as const,
               title: variantCount > 1 
@@ -4175,13 +4269,18 @@ const App: React.FC = () => {
                   faceImageBase64: faceClean,
                   maleFaceBase64: maleFaceClean,
                   femaleFaceBase64: femaleFaceClean,
-                  useReferenceHair: useReferenceHair,
+                  useReferenceHair: effectiveHairLock,
                   isDualCharacter: isMultiCharacter,
                   model: selectedModel,
                   face1Profile,
                   face2Profile,
                   face1Name,
                   face2Name,
+                  activePersona: effectivePersona,
+                  lockMode: identityLockMode,
+                  negativePrompt: advNegativePrompt || undefined,
+                  seed: effectiveSeed,
+                  enableTwoStageFaceLock: autoTwoStageFaceLock,
                   dualPairing,
                   antiBleedLock: dualAntiBleedLock
                 });
@@ -7320,15 +7419,74 @@ const App: React.FC = () => {
                                         </div>
                                     )}
 
-                                    <div className="flex items-center gap-2 px-1 pt-1">
-                                        <input 
-                                            type="checkbox" 
-                                            id="hairRef" 
-                                            checked={useReferenceHair} 
-                                            onChange={(e) => setUseReferenceHair(e.target.checked)}
-                                            className="w-4 h-4 rounded border-white/20 bg-white/5 text-primary-500 focus:ring-primary-500"
-                                        />
-                                        <label htmlFor="hairRef" className="text-[10px] font-black text-white/40 uppercase tracking-wider cursor-pointer select-none">Inherit Hair Style from Reference</label>
+                                    <div className="flex flex-col gap-2 px-1 pt-1">
+                                        {!isMultiCharacter && (slotPersonas['refFace1'] || (isConsistencyLockActive && activePersona)) && (() => {
+                                            const activeP = slotPersonas['refFace1'] || activePersona!;
+                                            const totalPhotos = activeP.photos?.length || (activeP.avatarImage ? 1 : 0);
+                                            return (
+                                                <div className="p-2 rounded-lg bg-[#131316] border border-white/[0.08] space-y-1.5">
+                                                    <div className="flex items-center justify-between gap-2 text-[10px] font-mono">
+                                                        <span className="text-primary-300 font-semibold">
+                                                            Eco Multi-Angle: {activeP.name} ({Math.min(4, Math.max(1, totalPhotos))}/{totalPhotos} góc · Crop 1:1)
+                                                        </span>
+                                                        <span className="text-zinc-500">~258–516 tok</span>
+                                                    </div>
+                                                    <div className="grid grid-cols-3 gap-1">
+                                                        {(
+                                                            [
+                                                                { id: 'face_only', label: 'Chỉ Mặt' },
+                                                                { id: 'face_hair_body', label: 'Mặt+Tóc+Dáng' },
+                                                                { id: 'full_continuity', label: 'Toàn Diện' },
+                                                            ] as Array<{ id: IdentityLockMode; label: string }>
+                                                        ).map((m) => (
+                                                            <button
+                                                                key={m.id}
+                                                                type="button"
+                                                                onClick={() => {
+                                                                    setIdentityLockMode(m.id);
+                                                                    setActiveIdentityLockMode(m.id);
+                                                                }}
+                                                                className={`py-1 px-1.5 rounded text-[10px] font-medium border transition-colors ${
+                                                                    identityLockMode === m.id
+                                                                        ? 'bg-[#202025] text-primary-300 border-primary-500/40 font-semibold'
+                                                                        : 'bg-[#18181C] text-zinc-400 border-white/[0.06] hover:text-white'
+                                                                }`}
+                                                            >
+                                                                {m.label}
+                                                            </button>
+                                                        ))}
+                                                    </div>
+                                                </div>
+                                            );
+                                        })()}
+
+                                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                                            <label className="flex items-center gap-2 cursor-pointer select-none">
+                                                <input 
+                                                    type="checkbox" 
+                                                    id="hairRef" 
+                                                    checked={useReferenceHair || identityLockMode !== 'face_only'} 
+                                                    onChange={(e) => setUseReferenceHair(e.target.checked)}
+                                                    className="w-3.5 h-3.5 rounded border-white/20 bg-white/5 text-primary-500 focus:ring-primary-500 accent-primary-500"
+                                                />
+                                                <span className="text-[10px] font-semibold text-white/50 uppercase tracking-wider">Giữ kiểu tóc mẫu</span>
+                                            </label>
+
+                                            {!isMultiCharacter && (
+                                                <label
+                                                    className="flex items-center gap-2 cursor-pointer select-none"
+                                                    title="Mặc định TẮT để tiết kiệm token. Khi bật, hệ thống chỉ chạy lượt khóa mặt thứ 2 nếu phát hiện góc chụp rộng toàn thân (24mm/35mm)"
+                                                >
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={autoTwoStageFaceLock}
+                                                        onChange={(e) => setAutoTwoStageFaceLock(e.target.checked)}
+                                                        className="w-3.5 h-3.5 rounded border-white/20 bg-white/5 text-primary-500 focus:ring-primary-500 accent-primary-500"
+                                                    />
+                                                    <span className="text-[10px] font-semibold text-white/50 uppercase tracking-wider">Tự khóa mặt 2 lượt (Góc rộng)</span>
+                                                </label>
+                                            )}
+                                        </div>
                                     </div>
 
                                     {/* Advanced Settings Accordion */}
@@ -7543,6 +7701,21 @@ const App: React.FC = () => {
                                                             </svg>
                                                             <span>Lấy Mặt</span>
                                                         </button>
+                                                        {(slotPersonas['refFace1'] || (isConsistencyLockActive && activePersona)) && (
+                                                            <button
+                                                                type="button"
+                                                                disabled={refiningFaceIndex === idx}
+                                                                onClick={() => handleOnDemandFaceLock(src, idx)}
+                                                                className="px-2 py-1 rounded bg-[#1C1C22] hover:bg-[#25252D] border border-primary-500/35 text-primary-300 font-medium transition-colors flex items-center gap-1 disabled:opacity-50"
+                                                                title="Khóa Nét Mặt 2 Lượt (chỉ tốn token khi bạn bấm trên bức ảnh toàn thân/góc rộng đã ưng ý dáng và ánh sáng)"
+                                                            >
+                                                                <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+                                                                    <circle cx="12" cy="12" r="9" />
+                                                                    <path strokeLinecap="round" d="M12 3v3m0 12v3M3 12h3m12 0h3" />
+                                                                </svg>
+                                                                <span>{refiningFaceIndex === idx ? 'Đang khóa mặt...' : 'Khóa Nét Mặt'}</span>
+                                                            </button>
+                                                        )}
                                                     </div>
                                                     <button
                                                         type="button"
@@ -9610,12 +9783,14 @@ const App: React.FC = () => {
         onApplyPersona={(persona) => {
           setActivePersona(persona);
           setIsConsistencyLockActive(true);
+          const primaryPhoto = persona.avatarImage || persona.photos?.[0] || null;
+          applySlotImage('refFace1', primaryPhoto, persona.name, undefined, persona);
           try {
             const current = JSON.parse(jsonInput);
-            const merged = injectPersonaIntoPrompt(current, persona);
+            const merged = injectPersonaIntoPrompt(current, persona, identityLockMode);
             updateJsonInput(JSON.stringify(merged, null, 2));
           } catch {}
-          showCleanToast(`Đã khóa nhân vật: ${persona.name}`);
+          showCleanToast(`Đã khóa nhân vật & nạp Biometric Core: ${persona.name}`);
         }}
       />
 
@@ -9747,9 +9922,13 @@ const App: React.FC = () => {
         }}
         initialUploadFile={vaultInitialUploadFile}
         onSelectAsBiometricCore={(imageUrl, persona) => {
-          const target = vaultTargetSlot || 'composeRef1';
+          const target = vaultTargetSlot || 'refFace1';
           applySlotImage(target, imageUrl, persona.name, undefined, persona);
-          showCleanToast(`Đã chọn ${persona.name} làm Biometric Core!`);
+          if (target === 'refFace1') {
+            setActivePersonaId(persona.id);
+            setConsistencyLockEnabled(true);
+          }
+          showCleanToast(`Đã khóa Biometric Core đa góc cho ${persona.name}!`);
         }}
       />
 

@@ -1,9 +1,16 @@
 
 import { GoogleGenAI, Type } from "@google/genai";
-import { ImagePromptJson, ScriptScene, BiometricProfile, DualCharacterPairing, CameraPresetType } from "../types";
+import { ImagePromptJson, ScriptScene, BiometricProfile, DualCharacterPairing, CameraPresetType, CharacterPersona, IdentityLockMode } from "../types";
 import { rateLimitTracker, RateLimitState } from "./rateLimitService";
 import { recordSuccessfulGenerationPrompt } from "./promptHistoryService";
-import { buildDualBiometricPromptProtocol, buildSingleBiometricPromptDirective } from "./biometricCoreService";
+import {
+  buildDualBiometricPromptProtocol,
+  buildSingleBiometricPromptDirective,
+  prepareEcoBiometricReferencePayload,
+  extractBiometricFaceCrop1x1,
+  convertPersonaToBiometricProfile,
+  refineWideShotFaceBiometrics
+} from "./biometricCoreService";
 import { 
   buildEnhancedUpscalePrompt, 
   applyMicroContrastClarity,
@@ -314,8 +321,9 @@ export const compressBase64Image = async (
     } catch {}
   }
 
-  targetDimension = targetDimension || 1536;
-  targetQuality = targetQuality || 0.92;
+  // Default to 1024px @ 0.88 for general multimodal inputs to keep Vision token tiling frugal (1-2 tiles instead of 6-9 tiles!)
+  const finalMaxDim = targetDimension || 1024;
+  const finalQuality = targetQuality || 0.88;
   
   // Quick check: if base64 length is under 25KB (~18KB raw image), it's already tiny
   if (base64Str.length < 25000) return base64Str;
@@ -329,13 +337,13 @@ export const compressBase64Image = async (
         let width = img.width;
         let height = img.height;
 
-        if (width > maxDimension || height > maxDimension) {
+        if (width > finalMaxDim || height > finalMaxDim) {
           if (width > height) {
-            height = Math.round((height * maxDimension) / width);
-            width = maxDimension;
+            height = Math.round((height * finalMaxDim) / width);
+            width = finalMaxDim;
           } else {
-            width = Math.round((width * maxDimension) / height);
-            height = maxDimension;
+            width = Math.round((width * finalMaxDim) / height);
+            height = finalMaxDim;
           }
         }
 
@@ -346,7 +354,7 @@ export const compressBase64Image = async (
         if (!ctx) return resolve(base64Str);
 
         ctx.drawImage(img, 0, 0, width, height);
-        const dataUrl = canvas.toDataURL('image/jpeg', quality);
+        const dataUrl = canvas.toDataURL('image/jpeg', finalQuality);
         const compressedBase64 = dataUrl.split(',')[1] || base64Str;
         resolve(compressedBase64);
       } catch (e) {
@@ -428,7 +436,7 @@ export async function callWithRetry<T>(
  */
 export async function generateTextContentWithFallback(
   createParams: (model: string) => any,
-  models: string[] = ['gemini-2.5-flash', 'gemini-3.6-flash', 'gemini-2.0-flash']
+  models: string[] = ['gemini-2.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.0-flash']
 ) {
   let lastErr: any = null;
   const client = getGeminiClient();
@@ -841,6 +849,11 @@ export const generateImageFromJson = async (
     face2Profile?: BiometricProfile;
     face1Name?: string;
     face2Name?: string;
+    activePersona?: CharacterPersona | null;
+    lockMode?: IdentityLockMode;
+    negativePrompt?: string;
+    seed?: number;
+    enableTwoStageFaceLock?: boolean;
     dualPairing?: DualCharacterPairing;
     antiBleedLock?: boolean;
     aspectRatio?: string;
@@ -855,6 +868,7 @@ export const generateImageFromJson = async (
   const aspectRatio = options.aspectRatio || "1:1";
   const imageSize = options.imageSize;
   const requestedModel = options.model || 'gemini-3.1-flash-lite-image';
+  const effectiveLockMode: IdentityLockMode = options.lockMode || options.activePersona?.lockMode || 'face_only';
   
   // Detect if dual character mode is needed
   const isDualCharacterMode = options.isDualCharacter || !!((options.maleFaceBase64 || options.faceImageBase64) && options.femaleFaceBase64);
@@ -880,126 +894,165 @@ export const generateImageFromJson = async (
     coreSubject = `${dualProtocol.sceneSubjectEnhancement} ${promptJson.subject}`;
   }
 
-  const promptText = `Generate an image with the following specifications:
-  
-  CORE SUBJECT: ${coreSubject}
-  
-  POSE & ACTION: ${promptJson.posing}
+  // Compact, token-efficient scene prompt (~45% fewer boilerplate tokens, higher signal-to-noise!)
+  const specLines = [
+    `SCENE & SUBJECT: ${coreSubject}`,
+    promptJson.posing ? `POSE & ACTION: ${promptJson.posing}` : '',
+    promptJson.art_style ? `STYLE & MEDIUM: ${promptJson.art_style}` : '',
+    `OPTICS & FRAMING: ${[promptJson.camera_angle, promptJson.composition, promptJson.texture].filter(Boolean).join(' | ')}`,
+    `LIGHTING & COLOR: ${[promptJson.lighting, promptJson.color_palette, promptJson.mood].filter(Boolean).join(' | ')}`,
+    `SURFACE & SKIN: ${[promptJson.skin_texture, promptJson.additional_details].filter(Boolean).join(' | ')}`,
+    promptJson.font && promptJson.font !== 'None' && promptJson.font !== 'N/A' ? `TEXT: ${promptJson.font}` : '',
+    options.negativePrompt ? `AVOID (SEMANTIC CONSTRAINTS): ${options.negativePrompt}` : ''
+  ].filter(Boolean);
+  const promptText = specLines.join('\n');
 
-  VISUAL STYLE & MEDIUM: ${promptJson.art_style}
-  
-  OPTICAL PROPERTIES (CRITICAL):
-  - Texture/Grain: ${promptJson.texture}
-  - Composition/Depth: ${promptJson.composition}
-  - Camera Angle: ${promptJson.camera_angle}
-  
-  LIGHTING & ATMOSPHERE:
-  - Lighting: ${promptJson.lighting}
-  - Mood: ${promptJson.mood}
-  - Color Palette: ${promptJson.color_palette}
-  
-  DETAILS:
-  - Skin/Surface Details: ${promptJson.skin_texture}
-  - Typography/Text: ${promptJson.font}
-  - Additional Elements: ${promptJson.additional_details}`;
+  // Pre-compute Eco-Token Biometric Reference Payload ONCE outside the variant loop (0 duplicate work across batch!)
+  const singleBiometricPayload = (!isDualCharacterMode && (options.activePersona || options.faceImageBase64))
+    ? await prepareEcoBiometricReferencePayload({
+        persona: options.activePersona,
+        fallbackFaceBase64: options.faceImageBase64,
+        promptJson,
+        lockMode: effectiveLockMode
+      })
+    : null;
+
+  const effectiveSingleProfile = options.face1Profile || (options.activePersona ? convertPersonaToBiometricProfile(options.activePersona) : undefined);
+
+  // Pre-crop Dual-Character faces to 512x512 single-tile 1:1 headshots (cuts dual-character image tokens by ~75%!)
+  const dualFace1Crop = isDualCharacterMode && (options.maleFaceBase64 || options.faceImageBase64)
+    ? await extractBiometricFaceCrop1x1(options.maleFaceBase64 || options.faceImageBase64!, undefined, 512)
+    : null;
+  const dualFace2Crop = isDualCharacterMode && options.femaleFaceBase64
+    ? await extractBiometricFaceCrop1x1(options.femaleFaceBase64, undefined, 512)
+    : null;
 
   const generatedImages: string[] = [];
 
   for (let i = 0; i < count; i++) {
-    trackRequest(1800, "JSON to Image");
     const parts: any[] = [];
-    
-    // 1. Add Text Prompt First
-    parts.push({ text: promptText });
-    
-    // 2. Add Reference Poses
-    if (options.referenceImageBase64) {
-      parts.push({ text: "Use the following image purely as a REFERENCE for POSE and COMPOSITION:" });
-      const compressedRef = await compressBase64Image(options.referenceImageBase64);
-      const inline = prepareInlineData(compressedRef, "image/jpeg");
-      if (inline) parts.push(inline);
-    }
 
-    // Handle Hair Logic
-    const hairInstruction = options.useReferenceHair 
-      ? "INHERIT HAIR: You MUST copy the hair style and hair color exactly from the provided reference face. Do NOT inherit any other aspects like lighting or background from the reference."
-      : "IGNORE HAIR: Strictly IGNORE the hair from the reference image. Only copy facial features (eyes, nose, mouth, bone structure). Use the hair described in the prompt text.";
+    const effectiveHair = options.useReferenceHair || effectiveLockMode === 'face_hair_body' || effectiveLockMode === 'full_continuity';
+    const hairInstruction = effectiveHair
+      ? "INHERIT HAIR: Match hairstyle and hair color from reference."
+      : "ISOLATE FACE ONLY: Copy ONLY facial anatomy & skin tone from reference; follow scene prompt for hairstyle, outfit, and background.";
 
-    // 3. Handling Faces - Identity Isolation with Google Vision Biometrics
+    // 1. PUT BIOMETRIC IDENTITY REFERENCE IMAGES FIRST IN `parts` (Maximal Gemini Multimodal Cross-Attention!)
     if (isDualCharacterMode && dualProtocol) {
-      parts.push({ text: `### MULTI-IDENTITY BIOMETRIC PROTOCOL ###\n${dualProtocol.sceneSubjectEnhancement}` });
-
-      const face1Img = options.maleFaceBase64 || options.faceImageBase64;
-      if (face1Img) {
+      if (dualFace1Crop) {
+        const inline1 = prepareInlineData(dualFace1Crop, "image/jpeg");
+        if (inline1) parts.push(inline1);
         parts.push({ text: dualProtocol.characterAInstructions });
-        const compressedMale = await compressBase64Image(face1Img);
-        const inline = prepareInlineData(compressedMale, "image/jpeg");
-        if (inline) parts.push(inline);
       }
-
-      if (options.femaleFaceBase64) {
+      if (dualFace2Crop) {
+        const inline2 = prepareInlineData(dualFace2Crop, "image/jpeg");
+        if (inline2) parts.push(inline2);
         parts.push({ text: dualProtocol.characterBInstructions });
-        const compressedFemale = await compressBase64Image(options.femaleFaceBase64);
-        const inline = prepareInlineData(compressedFemale, "image/jpeg");
-        if (inline) parts.push(inline);
       }
-
       if (dualProtocol.antiBleedIsolationContract) {
         parts.push({ text: dualProtocol.antiBleedIsolationContract });
       }
-    } else if (options.faceImageBase64) {
-      if (options.face1Profile) {
-        parts.push({ text: buildSingleBiometricPromptDirective(options.face1Profile, options.useReferenceHair) });
-      } else {
-        parts.push({ text: `IDENTITY REFERENCE (MAIN CHARACTER):\nINSTRUCTION: Apply facial anatomy strictly from this reference image. ${hairInstruction}` });
+    } else if (singleBiometricPayload?.primaryFaceBase64) {
+      const pPrimary = prepareInlineData(singleBiometricPayload.primaryFaceBase64, "image/jpeg");
+      if (pPrimary) parts.push(pPrimary);
+
+      if (singleBiometricPayload.compositeMultiViewBase64) {
+        const pSheet = prepareInlineData(singleBiometricPayload.compositeMultiViewBase64, "image/jpeg");
+        if (pSheet) parts.push(pSheet);
       }
-      const compressedFace = await compressBase64Image(options.faceImageBase64);
-      const inline = prepareInlineData(compressedFace, "image/jpeg");
-      if (inline) parts.push(inline);
+
+      if (singleBiometricPayload.bodyReferenceBase64) {
+        const pBody = prepareInlineData(singleBiometricPayload.bodyReferenceBase64, "image/jpeg");
+        if (pBody) parts.push(pBody);
+        parts.push({
+          text:
+            effectiveLockMode === 'full_continuity'
+              ? 'BODY & WARDROBE REFERENCE (Image above): Match body stature and signature outfit.'
+              : 'BODY PROPORTION REFERENCE ONLY (Image above): Match body stature/height ratio ONLY; DO NOT copy its clothing or background.'
+        });
+      }
+
+      if (effectiveSingleProfile) {
+        parts.push({
+          text: buildSingleBiometricPromptDirective(
+            effectiveSingleProfile,
+            options.useReferenceHair,
+            effectiveLockMode,
+            !!singleBiometricPayload.compositeMultiViewBase64
+          )
+        });
+      } else {
+        parts.push({ text: `IDENTITY ANCHOR: Replicate exact facial bone structure, eyes, nose, and lips of Image 1. ${hairInstruction}` });
+      }
     } else {
       if (options.maleFaceBase64) {
-         parts.push({ text: `IDENTITY REFERENCE (MALE CHARACTER):` });
-         const compressedMale = await compressBase64Image(options.maleFaceBase64);
-         const inline = prepareInlineData(compressedMale, "image/jpeg");
-         if (inline) parts.push(inline);
-         parts.push({ text: `Use this face for the MALE character. ${hairInstruction}` });
+        const croppedMale = await extractBiometricFaceCrop1x1(options.maleFaceBase64, undefined, 512);
+        const inline = prepareInlineData(croppedMale, "image/jpeg");
+        if (inline) parts.push(inline);
+        parts.push({ text: `MALE CHARACTER FACE ANCHOR. ${hairInstruction}` });
       }
       if (options.femaleFaceBase64) {
-         parts.push({ text: `IDENTITY REFERENCE (FEMALE CHARACTER):` });
-         const compressedFemale = await compressBase64Image(options.femaleFaceBase64);
-         const inline = prepareInlineData(compressedFemale, "image/jpeg");
-         if (inline) parts.push(inline);
-         parts.push({ text: `Use this face for the FEMALE character. ${hairInstruction}` });
+        const croppedFemale = await extractBiometricFaceCrop1x1(options.femaleFaceBase64, undefined, 512);
+        const inline = prepareInlineData(croppedFemale, "image/jpeg");
+        if (inline) parts.push(inline);
+        parts.push({ text: `FEMALE CHARACTER FACE ANCHOR. ${hairInstruction}` });
       }
     }
 
-    // Prepare models to try (primary + fallbacks)
-    const modelsToTry = [
-      requestedModel,
-      'gemini-3.1-flash-lite-image',
-      'gemini-3.1-flash-image',
-      'gemini-3-pro-image',
-      'gemini-2.5-flash-image'
-    ].filter((m, idx, self) => self.indexOf(m) === idx);
+    // 2. Optional Pose Reference Image (downscaled to 768px to save tokens!)
+    if (options.referenceImageBase64) {
+      const compressedRef = await compressBase64Image(options.referenceImageBase64, 768, 0.85);
+      const inline = prepareInlineData(compressedRef, "image/jpeg");
+      if (inline) parts.push(inline);
+      parts.push({ text: "POSE & FRAMING REFERENCE ONLY (above): Follow this body posture and camera framing." });
+    }
+
+    // 3. Scene & Cinematography Specification
+    parts.push({ text: `GENERATE PHOTOGRAPH:\n${promptText}` });
+
+    // Token-safe fallback chain: do NOT silently cascade free-tier selections into expensive paid Pro models!
+    const isPaidRequested = requestedModel === 'gemini-3-pro-image' || requestedModel === 'gemini-3.1-flash-image';
+    const modelsToTry = isPaidRequested
+      ? [requestedModel, 'gemini-3.1-flash-image', 'gemini-3.1-flash-lite-image', 'gemini-2.5-flash-image'].filter((m, idx, self) => self.indexOf(m) === idx)
+      : [requestedModel, 'gemini-3.1-flash-lite-image', 'gemini-2.5-flash-image'].filter((m, idx, self) => self.indexOf(m) === idx);
 
     let imageGenerated = false;
     let lastErr: any = null;
 
     for (const currentModel of modelsToTry) {
       try {
-        // Build imageConfig based on model capabilities
-        // Note: gemini-3.1-flash-lite-image only supports aspectRatio, NOT imageSize
         const imageConfig: any = { aspectRatio };
         if (currentModel !== 'gemini-3.1-flash-lite-image' && imageSize) {
           imageConfig.imageSize = imageSize;
         }
+        if (typeof options.seed === 'number' && options.seed >= 0) {
+          imageConfig.seed = options.seed;
+        }
 
         const client = getGeminiClient();
-        const response = await callWithRetry(() => client.models.generateContent({
-          model: currentModel,
-          contents: { parts },
-          config: { imageConfig }
-        }), 3, 2000);
+        let response: any;
+        try {
+          response = await callWithRetry(() => client.models.generateContent({
+            model: currentModel,
+            contents: { parts },
+            config: { imageConfig }
+          }), 1, 1800);
+        } catch (seedErr: any) {
+          // Graceful retry without `seed` if endpoint rejects seed in imageConfig
+          if (imageConfig.seed !== undefined && String(seedErr?.message || '').toLowerCase().includes('seed')) {
+            delete imageConfig.seed;
+            response = await callWithRetry(() => client.models.generateContent({
+              model: currentModel,
+              contents: { parts },
+              config: { imageConfig }
+            }), 1, 1800);
+          } else {
+            throw seedErr;
+          }
+        }
+
+        const actualTokens = response?.usageMetadata?.totalTokenCount || 950;
+        trackRequest(actualTokens, "JSON to Image");
 
         const candidate = response.candidates?.[0];
         if (candidate && candidate.finishReason === "SAFETY") {
@@ -1010,7 +1063,33 @@ export const generateImageFromJson = async (
           for (const part of candidate.content.parts) {
             if (part.inlineData && part.inlineData.data) {
                const mime = part.inlineData.mimeType || 'image/png';
-               generatedImages.push(`data:${mime};base64,${part.inlineData.data}`);
+               let finalDataUrl = `data:${mime};base64,${part.inlineData.data}`;
+
+               // Optional Selective 2-Stage Telephoto Face Lock: ONLY executes when explicitly toggled ON AND shot is wide/full-body!
+               if (options.enableTwoStageFaceLock && !isDualCharacterMode && options.activePersona) {
+                 const combinedCheck = `${promptJson.camera_angle || ''} ${promptJson.composition || ''} ${promptJson.posing || ''}`.toLowerCase();
+                 const isWideOrFullBody =
+                   combinedCheck.includes('24mm') ||
+                   combinedCheck.includes('35mm') ||
+                   combinedCheck.includes('full body') ||
+                   combinedCheck.includes('full-body') ||
+                   combinedCheck.includes('toàn thân') ||
+                   combinedCheck.includes('wide');
+                 if (isWideOrFullBody) {
+                   try {
+                     const refined = await refineWideShotFaceBiometrics({
+                       generatedImageBase64: finalDataUrl,
+                       persona: options.activePersona,
+                       model: currentModel
+                     });
+                     finalDataUrl = refined.refinedDataUrl;
+                   } catch (refineErr) {
+                     console.warn('[2-Stage Face Lock] Kept Stage-1 photo due to note:', refineErr);
+                   }
+                 }
+               }
+
+               generatedImages.push(finalDataUrl);
                imageGenerated = true;
                try {
                  recordSuccessfulGenerationPrompt(JSON.stringify(promptJson, null, 2));
@@ -1028,8 +1107,7 @@ export const generateImageFromJson = async (
                         errStr.includes("RESOURCE_EXHAUSTED") || 
                         errStr.toLowerCase().includes("quota exceeded") ||
                         errStr.toLowerCase().includes("exceeded your current quota");
-        if (isQuota) {
-          // Immediately throw on 429 quota exhaustion to stop cascading requests to heavier models
+        if (isQuota || errStr.includes("blocked by safety filters")) {
           throw err;
         }
       }
