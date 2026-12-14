@@ -36,7 +36,11 @@ f:\Project\NKI v4.3/
 ├── vite.config.ts             # Cấu hình Vite & PWA Service Worker
 ├── PROJECT_OVERVIEW.md        # Tệp này (Single Source of Truth)
 ├── components/                # Toàn bộ giao diện người dùng (Modals, Panels, Controls)
-│   ├── PhotoStudio/           # Bộ công cụ Photoshop Studio chuyên nghiệp
+│   ├── LeicaPromptCards.tsx   # Giao diện Thẻ Nhiếp Ảnh trực quan thay thế JSON thô (Tiêu cự Leica, Ánh sáng, Màu phim, Khóa nhân vật)
+│   ├── LeicaFilmstripDock.tsx # Dải phim 35mm dưới đáy màn hình (16 tấm gần nhất + thao tác 1-chạm nối luồng)
+│   ├── LeicaOmnibarModal.tsx  # Thanh lệnh nhanh ⌘K / Ctrl+K (tìm không dấu, phím mũi tên, chuyển bàn làm việc & EXIF 1-chạm)
+│   ├── JsonPromptEditor.tsx   # Trình biên tập hỗ trợ chuyển đổi 2 chế độ: [Thẻ Nhiếp Ảnh | { } JSON]
+│   ├── PhotoStudio/           # Phòng tối Photoshop Pro 4 giai đoạn + Rèm kéo Trước/Sau (\) + Menu chuột phải
 │   └── *.tsx                  # Các Modals tính năng (Storyboarding, Consistency, Presets, v.v.)
 └── services/                  # Toàn bộ thuật toán & dịch vụ xử lý logic
 ```
@@ -193,6 +197,24 @@ Xử lý ảnh trực tiếp trên Canvas đa lớp (`PhotoStudioWorkspace.tsx`)
 | `nki_character_vault` | `CharacterPersona[]` | Kho nhân vật nhất quán và dữ liệu sinh trắc học |
 | `app_storage_settings` | `AppStorageSettings` | Cấu hình tự động lưu Gallery, Google Drive, thư mục máy tính |
 | `app_language` | `'vi' \| 'en' \| 'ja'` | Ngôn ngữ giao diện hiện tại |
+| `nki_studio_finish` | `'brass' \| 'titanium' \| 'slate'` | Vật liệu hoàn thiện thân máy Leica (Brass mặc định, Titanium, Graphite) |
+| `nki_leica_prompt_view` | `'visual' \| 'json'` | Chế độ hiển thị trình soạn thảo Prompt (Thẻ Nhiếp Ảnh mặc định hoặc JSON thô) |
+
+---
+
+## 5B. KIẾN TRÚC GIAO DIỆN & TRẢI NGHIỆM NGƯỜI DÙNG (LEICA TITANIUM & BRASS UX-FIRST)
+
+1. **Triết lý Phòng Tối Quang Học (Optical Darkroom)**:
+   - Bề mặt trung tính chuẩn màu (`#0B0B0C` $\to$ `#202025`), viền mảnh `1px` (`border-white/[0.08]`), điểm nhấn Đồng Champagne (`#C8A97E`) và chấm đỏ nút chụp Leica (`#D9232E`). Không dùng hiệu ứng đèn neon loè loẹt gây sai lệch nhận thức màu sắc ảnh.
+2. **Thẻ Nhiếp Ảnh Trực Quan (`LeicaPromptCards.tsx`)**:
+   - Mặc định ẩn cú pháp JSON phức tạp; cung cấp ô nhập ý tưởng tự nhiên (hoặc dán JSON tự nhận diện), chọn nhanh Nhân vật đã khóa, Thước tiêu cự khắc laser (`24mm` – `135mm`), Ánh sáng & Màu phim 1 chạm (*Kodak Portra 400*, *Leica Trung Tính*, *Điện Ảnh Trầm Ấm*, *Fuji Trong Trẻo*) và ngăn mở rộng cho 6 trường phụ.
+3. **Bàn Chụp Tức Thì Không Khóa Giao Diện (Non-Blocking Shutter & Viewfinder)**:
+   - Mở ứng dụng vào thẳng tab **Tạo ảnh (`JSON_TO_IMG`)**. Nút chụp đỏ Leica ghim nổi (`sticky bottom-2`, phím tắt `Ctrl+Enter`) cho phép bấm chụp nối hàng đợi liên tục (`Queue Next`) trong khi khung ngắm bên phải vẫn giữ nguyên ảnh cũ để xem, sửa Studio hoặc tải về.
+   - Thanh hành động nối luồng 1 chạm ngay dưới ảnh và **Dải Phim 35mm (`LeicaFilmstripDock.tsx`)** dưới đáy giúp chuyển ảnh sang *Photo Studio*, *Đổi dáng*, *Nâng 4K*, *Lấy khuôn mặt* hoặc *Tải Khử Dấu AI* không cần tải xuống rồi upload lại.
+4. **Photo Studio 4 Giai Đoạn & Rèm Kéo Trước/Sau (`PhotoStudioWorkspace.tsx`)**:
+   - Gom 16 công cụ thành 4 bước tuần tự (`01 Khung & Dáng` $\to$ `02 Da & Nét` $\to$ `03 Màu & Đèn` $\to$ `04 AI & Lớp`), tích hợp **Rèm kéo Trước/Sau trực tiếp** (phím `\`) và **Menu công cụ nhanh chuột phải** ngay trên Canvas.
+5. **Thanh Lệnh Nhanh Leica Omnibar (`LeicaOmnibarModal.tsx`, `⌘K` / `Ctrl+K`)**:
+   - Tìm kiếm tiếng Việt không dấu, điều hướng bàn phím `↑↓` + `Enter`, chuyển nhanh mọi bàn làm việc, bật `Ultra Stealth Pro` và đổi EXIF máy ảnh (`Leica M11`, `Sony A7 IV`, `Canon R5`) trong 1 thao tác.
 
 ---
 

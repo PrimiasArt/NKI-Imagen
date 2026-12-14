@@ -115,6 +115,8 @@ import { SettingsModal } from './components/SettingsModal';
 import { BatchCollectionModal } from './components/BatchCollectionModal';
 import { UpdateNotificationToast } from './components/UpdateNotificationToast';
 import { PhotoStudioWorkspace } from './components/PhotoStudio/PhotoStudioWorkspace';
+import { LeicaFilmstripDock } from './components/LeicaFilmstripDock';
+import { LeicaOmnibarModal } from './components/LeicaOmnibarModal';
 import { useTranslation, SUPPORTED_LANGUAGES, AppLanguage } from './services/i18nService';
 import { syncFullCloudVault, pushVaultToCloud, pullVaultFromCloud } from './services/cloudVaultService';
 import { 
@@ -2786,7 +2788,7 @@ const App: React.FC = () => {
     }
   }, [googleUser]);
 
-  const [activeTab, setActiveTab] = useState<AppMode>(AppMode.IMG_TO_JSON);
+  const [activeTab, setActiveTab] = useState<AppMode>(AppMode.JSON_TO_IMG);
 
   const renderSubnavIcon = (mode: AppMode) => {
     switch (mode) {
@@ -5904,12 +5906,24 @@ const App: React.FC = () => {
   }, [galleryItems, googleUser, storageSettings]);
 
   const handleModuleClick = (module: string) => {
-    if (module === 'complex_imagen') setActiveTab(AppMode.IMG_TO_JSON);
+    if (module === 'complex_imagen') setActiveTab(AppMode.JSON_TO_IMG);
     else if (module === 'scenario_director') setActiveTab(AppMode.SCENARIO_EDITOR);
     else if (module === 'ai_studio') handleOpenStudio();
     else if (module === 'library') setActiveTab(AppMode.GALLERY);
     else if (module === 'history') setActiveTab(AppMode.LOGS);
   };
+
+  // Ctrl+Enter / Cmd+Enter Leica Quick Shutter Shortcut in Generator Mode
+  useEffect(() => {
+    const onShutterShortcut = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && activeTab === AppMode.JSON_TO_IMG) {
+        e.preventDefault();
+        handleGenerateImage();
+      }
+    };
+    window.addEventListener('keydown', onShutterShortcut);
+    return () => window.removeEventListener('keydown', onShutterShortcut);
+  }, [activeTab, jsonInput, selectedModel, aspectRatio, imageSize, variantCount, refFaceImage1, refFaceImage2, isMultiCharacter]);
 
   const isComplexImagenGroup = [AppMode.IMG_TO_JSON, AppMode.JSON_CONVERTER, AppMode.JSON_TO_IMG, AppMode.POSE_VARIANTS, AppMode.COMPOSE_IMAGE, AppMode.REFERENCE_CREATION, AppMode.UPSCALE_IMAGE, AppMode.AI_STUDIO].includes(activeTab);
 
@@ -6376,137 +6390,67 @@ const App: React.FC = () => {
         onCreateAndMove={handleBatchCreateAndMove}
       />
 
-      {/* Studio Tools Command Palette Modal (Ctrl+K / Cmd+K) */}
-      {isStudioToolsOpen && (
-        <div
-          className="fixed inset-0 z-[120] flex items-start justify-center bg-black/80 p-4 pt-16 sm:pt-24 animate-in fade-in duration-150"
-          onClick={() => setIsStudioToolsOpen(false)}
-        >
-          <div
-            className="w-full max-w-2xl glass-card bg-[#131316] border border-white/10 shadow-2xl overflow-hidden"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Command Search Header */}
-            <div className="px-4 py-3 border-b border-white/[0.08] flex items-center gap-3 bg-[#0E0E10]">
-              <svg className="w-4 h-4 text-primary-400 flex-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-              </svg>
-              <input
-                type="text"
-                autoFocus
-                value={studioToolsQuery}
-                onChange={(e) => setStudioToolsQuery(e.target.value)}
-                placeholder="Tìm nhanh 13 công cụ quang học, hậu kỳ, sinh trắc & điện ảnh..."
-                className="flex-1 bg-transparent text-xs text-white placeholder-zinc-500 focus:outline-none"
-              />
-              <div className="flex items-center gap-1.5">
-                {(['brass', 'titanium', 'slate'] as ThemeKey[]).map((finishKey) => (
-                  <button
-                    key={finishKey}
-                    type="button"
-                    onClick={() => setCurrentTheme(finishKey)}
-                    title={`Chất liệu: ${THEMES[finishKey].label}`}
-                    className={`px-2 py-0.5 rounded text-[10px] font-mono border transition-colors ${
-                      currentTheme === finishKey
-                        ? 'border-primary-400/60 bg-primary-500/15 text-primary-300'
-                        : 'border-white/10 text-zinc-500 hover:text-zinc-300'
-                    }`}
-                  >
-                    {finishKey === 'brass' ? 'Brass' : finishKey === 'titanium' ? 'Titanium' : 'Graphite'}
-                  </button>
-                ))}
-                <button
-                  type="button"
-                  onClick={() => setIsStudioToolsOpen(false)}
-                  className="ml-1 px-2 py-0.5 rounded bg-white/5 border border-white/10 text-[10px] font-mono text-zinc-400 hover:text-white"
-                >
-                  ESC
-                </button>
-              </div>
-            </div>
-
-            {/* Categorized Studio Tools Grid */}
-            <div className="p-4 max-h-[68vh] overflow-y-auto custom-scrollbar space-y-4">
-              {[
-                {
-                  group: 'Quang học, Hậu kỳ & Không gian 3D',
-                  items: [
-                    { name: 'Cọ Sửa AI (Inpainting)', desc: 'Tô mask sửa cục bộ bàn tay, trang phục và xóa vật thể', tag: 'Mask', run: () => handleOpenInpainting() },
-                    { name: '3D Relight & Virtual Gaffer', desc: 'Đánh sáng Studio 3D trực quan và tái tạo hướng sáng', tag: 'Optics', run: () => setIsRelightingOpen(true) },
-                    { name: 'Spatial 3D Parallax', desc: 'Tạo chiều sâu không gian 3D, Stereo SBS & kính thực tế ảo', tag: '3D', run: () => setIsSpatial3DOpen(true) },
-                    { name: 'Aesthetic DNA Blender', desc: 'Pha trộn sắc độ, quang học, chất liệu và trường phái', tag: 'Color', run: () => setIsDnaBlenderOpen(true) },
-                  ]
-                },
-                {
-                  group: 'Nhân vật, Trang phục & Sinh trắc học',
-                  items: [
-                    { name: 'Thử Đồ 2.0 (Virtual Try-On)', desc: 'Ướm trang phục từ ảnh sản phẩm flat-lay lên người mẫu', tag: 'Editorial', run: () => handleOpenVirtualTryOn() },
-                    { name: 'Xoay Nhân Vật 360°', desc: 'Tạo bảng xoay 8 góc đồng nhất chuẩn Concept & VFX', tag: '8-Angle', run: () => handleOpenCharacterTurnaround() },
-                    { name: 'Tuổi & Vi Biểu Cảm (Biometric Morph)', desc: 'Thanh trượt độ tuổi 18–70 và 6 sắc thái biểu cảm khuôn mặt', tag: 'Biometric', run: () => handleOpenBiometricMorph() },
-                    { name: 'Kho Nhân Vật (Character Vault)', desc: 'Quản lý hồ sơ mẫu, vóc dáng và khóa gương mặt nhất quán', tag: 'Vault', run: () => { setVaultTargetSlot('refFace1'); setIsCharacterVaultOpen(true); } },
-                  ]
-                },
-                {
-                  group: 'Điện ảnh, Thương mại & Tự động hóa',
-                  items: [
-                    { name: 'Storyboard & Veo 3 Motion', desc: 'Phân cảnh điện ảnh 4 hồi và vector chuyển động máy quay', tag: 'Cinema', run: () => handleOpenStoryboard() },
-                    { name: 'Talking Actor (Lip-Sync)', desc: 'Chuyển chân dung tĩnh thành diễn viên thoại biểu cảm', tag: 'Video', run: () => setIsTalkingActorOpen(true) },
-                    { name: 'Voice Director', desc: 'Chỉ đạo và biên tập cấu trúc prompt bằng giọng nói', tag: 'Voice', run: () => setIsVoiceDirectorOpen(true) },
-                    { name: 'Lookbook Thương Mại 5 Góc', desc: 'Sinh đồng bộ 5 góc chụp sản phẩm & thời trang', tag: 'Commerce', run: () => handleOpenLookbook() },
-                    { name: 'Multiverse Node Graph', desc: 'Bàn dựng sơ đồ phân nhánh đa phương án sáng tạo', tag: 'Graph', run: () => setIsNodeGraphOpen(true) },
-                    { name: 'Dây Chuyền AI (Visual Pipeline)', desc: 'Tự động hóa Tạo ảnh → Khử dấu → Siêu nét 4K → Drive', tag: 'Auto', run: () => handleOpenPipeline() },
-                  ]
-                }
-              ].map((section) => {
-                const q = studioToolsQuery.trim().toLowerCase();
-                const visible = q
-                  ? section.items.filter(it => it.name.toLowerCase().includes(q) || it.desc.toLowerCase().includes(q) || it.tag.toLowerCase().includes(q))
-                  : section.items;
-                if (visible.length === 0) return null;
-                return (
-                  <div key={section.group} className="space-y-2">
-                    <div className="text-[11px] font-mono uppercase tracking-wider text-zinc-500 px-1">
-                      {section.group}
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      {visible.map((tool) => (
-                        <button
-                          key={tool.name}
-                          type="button"
-                          onClick={() => {
-                            setIsStudioToolsOpen(false);
-                            setStudioToolsQuery('');
-                            tool.run();
-                          }}
-                          className="text-left p-3 rounded-lg bg-[#18181C] hover:bg-[#202026] border border-white/[0.07] hover:border-primary-400/40 transition-colors flex items-start justify-between gap-3 group"
-                        >
-                          <div className="min-w-0 space-y-0.5">
-                            <div className="text-xs font-medium text-zinc-100 group-hover:text-primary-300 transition-colors truncate">
-                              {tool.name}
-                            </div>
-                            <div className="text-[11px] text-zinc-500 leading-snug line-clamp-2">
-                              {tool.desc}
-                            </div>
-                          </div>
-                          <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-black/40 text-zinc-400 border border-white/[0.06] flex-none">
-                            {tool.tag}
-                          </span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Leica Omnibar Command Palette Modal (Ctrl+K / Cmd+K) */}
+      <LeicaOmnibarModal
+        isOpen={isStudioToolsOpen}
+        onClose={() => setIsStudioToolsOpen(false)}
+        query={studioToolsQuery}
+        onQueryChange={setStudioToolsQuery}
+        currentTheme={currentTheme}
+        onChangeTheme={(theme) => setCurrentTheme(theme)}
+        activeTab={activeTab}
+        onSelectTab={(tab) => {
+          setActiveTab(tab);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
+        onOpenPhotoStudio={() => handleOpenStudio()}
+        onOpenInpainting={() => handleOpenInpainting()}
+        onOpenRelighting={() => setIsRelightingOpen(true)}
+        onOpenSpatial3D={() => setIsSpatial3DOpen(true)}
+        onOpenDnaBlender={() => setIsDnaBlenderOpen(true)}
+        onOpenVirtualTryOn={() => handleOpenVirtualTryOn()}
+        onOpenCharacterTurnaround={() => handleOpenCharacterTurnaround()}
+        onOpenBiometricMorph={() => handleOpenBiometricMorph()}
+        onOpenCharacterVault={() => {
+          setVaultTargetSlot('refFace1');
+          setIsCharacterVaultOpen(true);
+        }}
+        onOpenStoryboard={() => handleOpenStoryboard()}
+        onOpenTalkingActor={() => setIsTalkingActorOpen(true)}
+        onOpenVoiceDirector={() => setIsVoiceDirectorOpen(true)}
+        onOpenLookbook={() => handleOpenLookbook()}
+        onOpenNodeGraph={() => setIsNodeGraphOpen(true)}
+        onOpenPipeline={() => handleOpenPipeline()}
+        onOpenSettings={() => setIsSettingsOpen(true)}
+        onOpenApiKey={() => setIsApiKeyModalOpen(true)}
+        onOpenQueue={() => setIsQueueDrawerOpen(true)}
+        onTriggerDriveAction={() => {
+          if (googleUser && getAccessToken()) {
+            handleSyncCloudVault(false);
+          } else {
+            handleConnectGoogleDrive();
+          }
+        }}
+        isDriveConnected={Boolean(googleUser && getAccessToken())}
+        onSanitizeCurrentPrompt={() => {
+          try {
+            const parsed = JSON.parse(jsonInput);
+            const cleaned = sanitizePromptJsonAntiAi(parsed);
+            updateJsonInput(JSON.stringify(cleaned, null, 2));
+            showCleanToast('Đã khử bẫy từ khóa AI và chuẩn hóa vân da quang học tự nhiên!');
+          } catch {
+            updateJsonInput(sanitizePromptAntiAi(jsonInput));
+            showCleanToast('Đã khử bẫy từ khóa AI trong Prompt!');
+          }
+        }}
+        onShowToast={(msg) => showCleanToast(msg)}
+      />
 
       {/* Leica M11 Machined Titanium & Brass Studio Header */}
       <header className="flex-none z-40 w-full sticky top-0">
         <div className="max-w-[1720px] mx-auto flex items-center justify-between gap-3 h-13 py-2 px-4 lg:px-6">
           {/* Left: Leica Red Dot & Engraved Studio Mark */}
-          <div className="flex items-center gap-2.5 cursor-pointer select-none" onClick={() => setActiveTab(AppMode.IMG_TO_JSON)}>
+          <div className="flex items-center gap-2.5 cursor-pointer select-none" onClick={() => setActiveTab(AppMode.JSON_TO_IMG)}>
             <div className="w-7 h-7 rounded-md p-1 bg-[#17171A] border border-white/10 flex items-center justify-center overflow-hidden flex-shrink-0">
               <img
                 src="/logo.png"
@@ -6730,9 +6674,9 @@ const App: React.FC = () => {
             <div className="flex items-center gap-1.5 flex-wrap">
               <div className="inline-flex items-center gap-0.5 bg-[#131316] p-0.5 rounded-lg border border-white/[0.07] overflow-x-auto no-scrollbar">
                 {[ 
+                  { id: AppMode.JSON_TO_IMG, label: t('subnav.generator') }, 
                   { id: AppMode.IMG_TO_JSON, label: t('subnav.analysis') }, 
                   { id: AppMode.JSON_CONVERTER, label: t('subnav.converter') }, 
-                  { id: AppMode.JSON_TO_IMG, label: t('subnav.generator') }, 
                   { id: AppMode.POSE_VARIANTS, label: t('subnav.pose') }, 
                   { id: AppMode.COMPOSE_IMAGE, label: t('subnav.compose') },
                   { id: AppMode.REFERENCE_CREATION, label: t('subnav.reference') },
@@ -7446,8 +7390,8 @@ const App: React.FC = () => {
                                 </div>
                             </div>
 
-                            {/* Action Button */}
-                            <div className="pt-2">
+                            {/* Sticky Leica Red Shutter Dock (Always in reach + Non-blocking Queue UX) */}
+                            <div className="sticky bottom-2 z-20 pt-2 -mx-2 px-2 pb-1 bg-gradient-to-t from-[#131316] via-[#131316]/95 to-transparent">
                                 <button 
                                     onClick={() => {
                                         if (selectedModel === 'gemini-3-pro-image' || selectedModel === 'gemini-3.1-flash-image') {
@@ -7459,13 +7403,21 @@ const App: React.FC = () => {
                                             handleGenerateImage();
                                         }
                                     }} 
-                                    disabled={isGenerating} 
-                                    className="w-full bg-primary-600 hover:bg-primary-500 text-white font-black py-4 px-8 rounded-2xl shadow-[0_10px_25px_rgba(var(--primary-500-rgb),0.35)] active:scale-[0.98] transition-all tracking-[0.2em] uppercase text-xs flex items-center justify-center gap-2"
+                                    className="w-full bg-[#1C1C22] hover:bg-[#24242C] border border-primary-500/45 hover:border-primary-400 text-zinc-100 font-semibold py-3.5 px-6 rounded-xl shadow-[0_10px_28px_rgba(0,0,0,0.65)] active:scale-[0.99] transition-all text-xs flex items-center justify-between gap-3 group"
+                                    title="Phím tắt nhanh: Ctrl + Enter"
                                 >
-                                    <span>{t('generator.generateBtn', 'Execute Generation')}</span>
-                                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M13 10V3L4 14h7v7l9-11h-7z" />
-                                    </svg>
+                                    <div className="flex items-center gap-2.5">
+                                        <span className={`w-3 h-3 rounded-full bg-[#D9232E] ring-2 ring-white/20 flex-none ${isGenerating ? 'animate-pulse' : 'group-hover:scale-110 transition-transform'}`} />
+                                        <span className="tracking-wider uppercase font-bold text-white">
+                                            {isGenerating
+                                                ? '+ Chụp Nối Hàng Đợi (Queue Next)'
+                                                : t('generator.generateBtn', 'Bấm Chụp Phơi Sáng')}
+                                        </span>
+                                    </div>
+                                    <div className="flex items-center gap-2 text-[10px] font-mono text-primary-300">
+                                        <span>{aspectRatio} · {variantCount}x</span>
+                                        <kbd className="hidden sm:inline px-1.5 py-0.5 rounded bg-black/50 border border-white/10 text-zinc-400">Ctrl+↵</kbd>
+                                    </div>
                                 </button>
                             </div>
                         </div>
@@ -7477,46 +7429,125 @@ const App: React.FC = () => {
                             <div className="pointer-events-none absolute top-4 right-4 w-3.5 h-3.5 border-t border-r border-primary-400/35" />
                             <div className="pointer-events-none absolute bottom-4 left-4 w-3.5 h-3.5 border-b border-l border-primary-400/35" />
                             <div className="pointer-events-none absolute bottom-4 right-4 w-3.5 h-3.5 border-b border-r border-primary-400/35" />
-                            {isGenerating ? (
-                                <LoadingSpinner message={isCoolingActive ? `Synaptic Cooling: Đang làm mát (${coolingCountdown}s) & tự động thử lại...` : "Synthesizing Reality..."} />
+
+                            {/* Non-Blocking Developing Banner (keeps existing rendered photos visible & usable!) */}
+                            {isGenerating && generatedImages.length > 0 && (
+                                <div className="w-full mb-4 px-3.5 py-2.5 rounded-lg bg-[#16161B] border border-primary-500/35 flex items-center justify-between gap-3 z-10">
+                                    <div className="flex items-center gap-2.5 text-xs text-zinc-200">
+                                        <span className="w-2 h-2 rounded-full bg-[#D9232E] animate-ping flex-none" />
+                                        <span className="font-medium">
+                                            {isCoolingActive
+                                                ? `Đang làm mát hạn ngạch (${coolingCountdown}s) rồi tự động chụp tiếp...`
+                                                : 'Buồng tối đang tráng tấm mới — bạn vẫn có thể hậu kỳ hoặc sửa tiếp bên trái'}
+                                        </span>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={() => setIsQueueDrawerOpen(true)}
+                                        className="text-[10px] font-mono text-primary-300 hover:underline flex-none"
+                                    >
+                                        Hàng đợi ›
+                                    </button>
+                                </div>
+                            )}
+
+                            {isGenerating && generatedImages.length === 0 ? (
+                                <LoadingSpinner message={isCoolingActive ? `Synaptic Cooling: Đang làm mát (${coolingCountdown}s) & tự động thử lại...` : "Đang tráng phim quang học (Optical Developing)..."} />
                             ) : generatedImages.length > 0 ? (
                                 <div className="w-full flex flex-col items-center justify-center">
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 w-full content-start z-10 animate-in fade-in zoom-in-95 duration-500">
+                                    <div className={`grid grid-cols-1 ${generatedImages.length > 1 ? 'md:grid-cols-2' : 'max-w-xl'} gap-4 w-full content-start z-10 animate-in fade-in duration-300`}>
                                         {generatedImages.map((src, idx) => (
-                                            <div 
-                                                key={idx} 
-                                                className="relative group rounded-2xl overflow-hidden glass-card shadow-2xl border border-white/10 flex items-center justify-center w-full staggered-gallery-card mx-auto hover:scale-[1.01] transition-transform"
-                                                style={{ animationDelay: `${idx * 110}ms` }}
-                                            >
-                                                <img src={src} className="w-full h-auto object-cover image-render-reveal rounded-xl" alt="Generated" />
-                                                <FunctionalButtonGroup 
-                                                  onInpainting={() => {
-                                                    setInpaintingTargetSrc(src);
-                                                    setIsInpaintingOpen(true);
-                                                  }}
-                                                  onStudio={() => handleOpenStudio(src)}
-                                                  onRelight={() => {
-                                                    setActiveRelightImage(src);
-                                                    setIsRelightingOpen(true);
-                                                  }}
-                                                  onSpatial3D={() => {
-                                                    setActiveSpatial3DImage(src);
-                                                    setIsSpatial3DOpen(true);
-                                                  }}
-                                                  onVeoStart={() => handleUseAsVeoStart(src)} 
-                                                  onVeoEnd={() => handleUseAsVeoEnd(src)} 
-                                                  onPose={() => handleUseAsPoseBase(src)} 
-                                                  onCompose={() => handleUseInCompose(src)} 
-                                                  onInspect={() => handleInspectImage(src)} 
-                                                  onDownload={() => handleDownloadImage(src, JSON.parse(jsonInput).subject)} 
-                                                  onUpscale={() => handleUpscale(src, false)}
-                                                  onUpscale4k={() => {
-                                                      setConfirmAction({
-                                                          message: "This action uses the Pro 3 (Paid Tier) engine to upscale to 4K. Do you want to proceed?",
-                                                          onConfirm: () => handleUpscale(src, true)
-                                                      });
-                                                  }}
-                                                />
+                                            <div key={idx} className="flex flex-col gap-2 w-full staggered-gallery-card mx-auto" style={{ animationDelay: `${idx * 90}ms` }}>
+                                                <div className="relative group rounded-xl overflow-hidden glass-card shadow-2xl border border-white/10 flex items-center justify-center w-full">
+                                                    <img src={src} className="w-full h-auto object-cover image-render-reveal" alt="Generated" />
+                                                    <FunctionalButtonGroup 
+                                                      onInpainting={() => {
+                                                        setInpaintingTargetSrc(src);
+                                                        setIsInpaintingOpen(true);
+                                                      }}
+                                                      onStudio={() => handleOpenStudio(src)}
+                                                      onRelight={() => {
+                                                        setActiveRelightImage(src);
+                                                        setIsRelightingOpen(true);
+                                                      }}
+                                                      onSpatial3D={() => {
+                                                        setActiveSpatial3DImage(src);
+                                                        setIsSpatial3DOpen(true);
+                                                      }}
+                                                      onVeoStart={() => handleUseAsVeoStart(src)} 
+                                                      onVeoEnd={() => handleUseAsVeoEnd(src)} 
+                                                      onPose={() => handleUseAsPoseBase(src)} 
+                                                      onCompose={() => handleUseInCompose(src)} 
+                                                      onInspect={() => handleInspectImage(src)} 
+                                                      onDownload={() => {
+                                                        let subj = 'NKI_Photo';
+                                                        try { subj = JSON.parse(jsonInput).subject || subj; } catch {}
+                                                        handleDownloadImage(src, subj);
+                                                      }} 
+                                                      onUpscale={() => handleUpscale(src, false)}
+                                                      onUpscale4k={() => {
+                                                          setConfirmAction({
+                                                              message: "This action uses the Pro 3 (Paid Tier) engine to upscale to 4K. Do you want to proceed?",
+                                                              onConfirm: () => handleUpscale(src, true)
+                                                          });
+                                                      }}
+                                                    />
+                                                </div>
+
+                                                {/* 1-Tap Next-Step Continuity Action Bar (Zero hunting for tiny icons) */}
+                                                <div className="flex flex-wrap items-center justify-between gap-1 px-2 py-1.5 rounded-lg bg-[#141418] border border-white/[0.07] text-[11px]">
+                                                    <div className="flex items-center gap-1 flex-wrap">
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => handleOpenStudio(src)}
+                                                            className="px-2.5 py-1 rounded bg-primary-500/15 hover:bg-primary-500/25 border border-primary-500/35 text-primary-300 font-medium transition-colors"
+                                                            title="Mở ngay trong Phòng Tối Photo Studio"
+                                                        >
+                                                            🎨 Sửa Studio
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => handleUseAsPoseBase(src)}
+                                                            className="px-2 py-1 rounded bg-[#1C1C22] hover:bg-[#25252D] border border-white/[0.07] text-zinc-300 hover:text-white transition-colors"
+                                                        >
+                                                            🧍 Đổi Dáng
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => {
+                                                                setUpscaleModuleSrc(src);
+                                                                setActiveTab(AppMode.UPSCALE_IMAGE);
+                                                                window.scrollTo({ top: 0, behavior: 'smooth' });
+                                                            }}
+                                                            className="px-2 py-1 rounded bg-[#1C1C22] hover:bg-[#25252D] border border-white/[0.07] text-zinc-300 hover:text-white transition-colors"
+                                                        >
+                                                            🔍 Nâng 4K
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => {
+                                                                applySlotImage('refFace1', src);
+                                                                showCleanToast('Đã khóa ảnh này vào Khe Khuôn Mặt Mẫu!');
+                                                            }}
+                                                            className="px-2 py-1 rounded bg-[#1C1C22] hover:bg-[#25252D] border border-white/[0.07] text-zinc-300 hover:text-white transition-colors"
+                                                            title="Giữ khuôn mặt này cho các tấm chụp kế tiếp"
+                                                        >
+                                                            👤 Lấy Mặt
+                                                        </button>
+                                                    </div>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => {
+                                                            let subj = 'NKI_Photo';
+                                                            try { subj = JSON.parse(jsonInput).subject || subj; } catch {}
+                                                            handleDownloadImage(src, subj, true);
+                                                        }}
+                                                        className="px-2.5 py-1 rounded bg-[#1C1C22] hover:bg-[#26262F] border border-white/[0.1] text-zinc-200 hover:text-primary-300 font-medium transition-colors ml-auto"
+                                                        title="Tải ảnh JPEG 98% đã khử thủy ấn SynthID & cấy EXIF máy ảnh"
+                                                    >
+                                                        🛡️ Tải Stealth
+                                                    </button>
+                                                </div>
                                             </div>
                                         ))}
                                     </div>
@@ -8198,6 +8229,33 @@ const App: React.FC = () => {
                     onUseAsPose={(url) => handleUseAsPoseBase(url)}
                     onOpenInStudio={(url) => handleOpenStudio(url)}
                     t={t}
+                  />
+                )}
+
+                {/* Persistent Leica 35mm Filmstrip Dock across all Complex Imagen workflows */}
+                {activeTab !== AppMode.AI_STUDIO && (
+                  <LeicaFilmstripDock
+                    items={galleryItems}
+                    isGenerating={isGenerating}
+                    onLoadPrompt={(pJson) => {
+                      updateJsonInput(JSON.stringify(pJson, null, 2));
+                      setActiveTab(AppMode.JSON_TO_IMG);
+                      showCleanToast('Đã nạp lại cấu trúc 12-Field Prompt từ Dải phim!');
+                    }}
+                    onUseAsFaceRef={(src) => {
+                      applySlotImage('refFace1', src);
+                      setActiveTab(AppMode.JSON_TO_IMG);
+                      showCleanToast('Đã khóa ảnh từ Dải phim vào Khe Khuôn Mặt Mẫu!');
+                    }}
+                    onUseAsPoseBase={(src) => handleUseAsPoseBase(src)}
+                    onSendToUpscale={(src) => {
+                      setUpscaleModuleSrc(src);
+                      setActiveTab(AppMode.UPSCALE_IMAGE);
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    onOpenStudio={(src) => handleOpenStudio(src)}
+                    onDownloadStealth={(src, desc) => handleDownloadImage(src, desc || 'NKI_Photo', true)}
+                    onInspect={(src) => handleInspectImage(src)}
                   />
                 )}
             </div>

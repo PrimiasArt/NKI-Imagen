@@ -53,6 +53,27 @@ export const INSTRUCTIONS_DATA: InstructionItem[] = [
 
   // 1. QUICKSTART
   {
+    id: 'qs_leica_4stage_darkroom',
+    category: 'quickstart',
+    title: 'Phòng Tối Leica 4 Giai Đoạn, Rèm Trước/Sau (\\) & Menu Chuột Phải',
+    subtitle: 'Trải nghiệm hậu kỳ tối giản, không rối mắt, tập trung 100% vào bức ảnh',
+    badge: 'Leica UX',
+    badgeColor: 'bg-amber-500/20 text-amber-300 border-amber-500/40',
+    summary: 'Toàn bộ 16 công cụ hậu kỳ đã được sắp xếp theo đúng trình tự nhiếp ảnh chuyên nghiệp gồm 4 giai đoạn ở cột phải, kết hợp rèm kéo so sánh Trước/Sau trực tiếp và bảng công cụ chuột phải ngay tại con trỏ.',
+    steps: [
+      'Giai đoạn 01 - Khung & Dáng: Cân chỉnh phơi sáng nền tảng, đóng khung tỉ lệ, thêm chữ và nắn dáng Liquify.',
+      'Giai đoạn 02 - Da & Nét: Mịn da tách tần số (giữ nguyên lỗ chân lông), cọ Dodge & Burn / Clone Stamp và giả lập khẩu độ xóa phông quang học.',
+      'Giai đoạn 03 - Màu & Đèn: Chỉnh đồ thị Curves 4 kênh, HSL 8 dải màu, đèn Studio 3D ảo, bóng nắng Gobo và hiệu ứng không khí.',
+      'Giai đoạn 04 - AI & Lớp: Cọ AI Magic sửa cục bộ, quản lý Layer hòa trộn, lịch sử Undo/Redo và tra cứu hướng dẫn.',
+      'Rèm Kéo Trước/Sau (Phím \\): Bấm nút "◧ Kéo Trước/Sau" trên thanh đầu trang (hoặc nhấn phím \\) rồi kéo thanh chia dọc bằng đồng qua lại để kiểm tra chi tiết gốc và hậu kỳ.'
+    ],
+    tips: [
+      'Nhấp chuột phải bất kỳ đâu trên vùng ảnh Canvas để mở Menu Công Cụ Nhanh ngay tại vị trí con trỏ mà không cần rê chuột ra biên màn hình.',
+      'Trên màn hình di động hoặc tablet, bấm nút "Bảng chỉnh" ở thanh trên để đóng/mở ngăn công cụ gọn gàng.'
+    ],
+    shortcut: '\\'
+  },
+  {
     id: 'qs_standard_workflow',
     category: 'quickstart',
     title: 'Quy Trình 5 Bước Biên Tập Ảnh Chuẩn Studio',

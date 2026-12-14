@@ -365,6 +365,15 @@ export const PhotoStudioWorkspace: React.FC<PhotoStudioWorkspaceProps> = ({
 
   // Comparison & Export State
   const [isComparingOriginal, setIsComparingOriginal] = useState<boolean>(false);
+  const [isSplitCompareOpen, setIsSplitCompareOpen] = useState<boolean>(false);
+  const [splitPercent, setSplitPercent] = useState<number>(50);
+  const [isDraggingSplit, setIsDraggingSplit] = useState<boolean>(false);
+  const [studioContextMenu, setStudioContextMenu] = useState<{ open: boolean; x: number; y: number }>({
+    open: false,
+    x: 0,
+    y: 0,
+  });
+  const [isMobilePanelOpen, setIsMobilePanelOpen] = useState<boolean>(false);
   const [isExporting, setIsExporting] = useState<boolean>(false);
   const [antiAiActive, setAntiAiActive] = useState<boolean>(() => loadAntiAiSettings().enabled);
   const [antiAiSettings, setAntiAiSettings] = useState<AntiAiCamouflageSettings>(loadAntiAiSettings);
@@ -1581,6 +1590,9 @@ export const PhotoStudioWorkspace: React.FC<PhotoStudioWorkspaceProps> = ({
         setRetouchBrushType('clone_stamp');
       } else if (e.key === ' ') { // Space for quick pan
         setActiveTool('hand');
+      } else if (e.key === '\\') { // Lightroom-style Before/After Split Curtain
+        e.preventDefault();
+        setIsSplitCompareOpen(prev => !prev);
       } else if (e.key === 'F1' || (e.shiftKey && e.key === '?')) {
         e.preventDefault();
         setIsFloatingGuideOpen(prev => !prev);
@@ -1591,8 +1603,94 @@ export const PhotoStudioWorkspace: React.FC<PhotoStudioWorkspaceProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [handleUndo, handleRedo, clearMask, hasMask, activeTool, refreshHistogram]);
 
+  // Drag handler for Interactive Split Before/After Curtain
+  useEffect(() => {
+    if (!isDraggingSplit) return;
+    const onMove = (e: MouseEvent) => {
+      if (!viewportRef.current || imageSize.width <= 0) return;
+      const vpRect = viewportRef.current.getBoundingClientRect();
+      const canvasX = (e.clientX - vpRect.left - pan.x) / zoom;
+      const pct = Math.max(2, Math.min(98, (canvasX / imageSize.width) * 100));
+      setSplitPercent(Number(pct.toFixed(1)));
+    };
+    const onUp = () => setIsDraggingSplit(false);
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+    return () => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+    };
+  }, [isDraggingSplit, imageSize.width, pan.x, zoom]);
+
+  // Determine which of the 4 Guided Photography Workflow Stages owns current activeTab
+  const activeWorkflowStage: 'frame_pose' | 'skin_detail' | 'light_color' | 'ai_creative' =
+    (['transform', 'liquify', 'expression', 'layers'] as RightSidebarTab[]).includes(activeTab)
+      ? 'frame_pose'
+      : (['beauty_retouch', 'retouch_brushes'] as RightSidebarTab[]).includes(activeTab)
+        ? 'skin_detail'
+        : (['color_grading', 'curves', 'hsl', 'studio_lighting', 'optical_bokeh', 'gobo'] as RightSidebarTab[]).includes(activeTab)
+          ? 'light_color'
+          : 'ai_creative';
+
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-slate-950 select-none overflow-hidden text-white font-sans">
+    <div className="fixed inset-0 z-50 flex flex-col bg-[#0B0B0C] select-none overflow-hidden text-zinc-100 font-sans">
+      {/* Right-Click Contextual Tool Palette at Cursor */}
+      {studioContextMenu.open && (
+        <div
+          className="fixed inset-0 z-[110]"
+          onMouseDown={() => setStudioContextMenu(prev => ({ ...prev, open: false }))}
+          onContextMenu={(e) => {
+            e.preventDefault();
+            setStudioContextMenu(prev => ({ ...prev, open: false }));
+          }}
+        >
+          <div
+            onMouseDown={(e) => e.stopPropagation()}
+            className="fixed w-56 rounded-xl bg-[#141418]/98 border border-white/15 shadow-[0_18px_50px_rgba(0,0,0,0.85)] p-1.5 z-[115] space-y-0.5 text-xs"
+            style={{
+              left: Math.min(window.innerWidth - 240, studioContextMenu.x),
+              top: Math.min(window.innerHeight - 310, studioContextMenu.y),
+            }}
+          >
+            <div className="px-2.5 py-1 text-[10px] font-mono uppercase tracking-wider text-primary-300 border-b border-white/[0.07] mb-1">
+              Đổi Nhanh Công Cụ
+            </div>
+            {[
+              { label: 'Mịn Da Tách Tần Số', key: '', run: () => setActiveTab('beauty_retouch') },
+              { label: 'Nắn Dáng Liquify', key: 'W', run: () => { setActiveTool('liquify'); setActiveTab('liquify'); } },
+              { label: 'Cọ Tạo Khối Dodge & Burn', key: 'O', run: () => { setActiveTool('dodge_burn'); setActiveTab('retouch_brushes'); setRetouchBrushType('dodge_burn'); } },
+              { label: 'Xóa Mụn Clone Stamp', key: 'S', run: () => { setActiveTool('clone_stamp'); setActiveTab('retouch_brushes'); setRetouchBrushType('clone_stamp'); } },
+              { label: 'Đồ Thị Tương Phản Curves', key: 'M', run: () => { setActiveTab('curves'); refreshHistogram(); } },
+              { label: 'Chỉnh Màu HSL 8-Kênh', key: 'J', run: () => setActiveTab('hsl') },
+              { label: 'Khẩu Độ Xóa Phông Bokeh', key: '', run: () => setActiveTab('optical_bokeh') },
+              { label: 'Cọ Sửa Vùng AI Inpaint', key: 'B', run: () => { setActiveTool('brush'); setActiveTab('ai_magic'); } },
+            ].map((item) => (
+              <button
+                key={item.label}
+                onClick={() => {
+                  item.run();
+                  setStudioContextMenu(prev => ({ ...prev, open: false }));
+                }}
+                className="w-full px-2.5 py-1.5 rounded-lg hover:bg-[#222229] text-zinc-200 hover:text-white flex items-center justify-between transition-colors text-left"
+              >
+                <span>{item.label}</span>
+                {item.key && <kbd className="text-[10px] font-mono text-zinc-500">{item.key}</kbd>}
+              </button>
+            ))}
+            <div className="border-t border-white/[0.07] my-1" />
+            <button
+              onClick={() => {
+                setIsSplitCompareOpen(prev => !prev);
+                setStudioContextMenu(prev => ({ ...prev, open: false }));
+              }}
+              className="w-full px-2.5 py-1.5 rounded-lg hover:bg-[#222229] text-primary-300 font-medium flex items-center justify-between transition-colors text-left"
+            >
+              <span>{isSplitCompareOpen ? 'Tắt Thanh Kéo Trước/Sau' : 'Bật Thanh Kéo Trước/Sau'}</span>
+              <kbd className="text-[10px] font-mono text-zinc-500">\</kbd>
+            </button>
+          </div>
+        </div>
+      )}
       {/* Toast Notification */}
       {toastMessage && (
         <div className="fixed top-14 left-1/2 -translate-x-1/2 z-[100] bg-primary-500 text-black font-bold text-xs px-5 py-2.5 rounded-full shadow-[0_0_25px_rgba(var(--primary-500-rgb),0.5)] animate-in fade-in slide-in-from-top-3 duration-200">
@@ -1600,8 +1698,8 @@ export const PhotoStudioWorkspace: React.FC<PhotoStudioWorkspaceProps> = ({
         </div>
       )}
 
-      {/* Top Header Bar */}
-      <header className="flex-none h-14 bg-slate-900/90 border-b border-white/10 px-4 flex items-center justify-between z-30 backdrop-blur-md">
+      {/* Top Header Bar — Leica Darkroom Matte */}
+      <header className="flex-none h-14 bg-[#111114] border-b border-white/[0.08] px-3 sm:px-4 flex items-center justify-between z-30">
         <div className="flex items-center gap-3">
           <button
             onClick={onClose}
@@ -1689,24 +1787,39 @@ export const PhotoStudioWorkspace: React.FC<PhotoStudioWorkspaceProps> = ({
             </button>
           </div>
 
-          {/* Compare Original Button */}
-          <button
-            onMouseDown={() => setIsComparingOriginal(true)}
-            onMouseUp={() => setIsComparingOriginal(false)}
-            onMouseLeave={() => setIsComparingOriginal(false)}
-            className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all flex items-center gap-1.5 ${
-              isComparingOriginal
-                ? 'bg-white text-black border-white shadow-sm'
-                : 'bg-white/5 text-zinc-300 border-white/10 hover:text-white hover:bg-white/10'
-            }`}
-            title="Nhấn giữ để xem ảnh gốc trước khi chỉnh sửa"
-          >
-            <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-              <path strokeLinecap="round" strokeLinejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-            </svg>
-            <span className="hidden md:inline">Giữ xem ảnh gốc</span>
-          </button>
+          {/* Compare Original Button + Interactive Split Curtain Toggle */}
+          <div className="flex items-center gap-1">
+            <button
+              onClick={() => setIsSplitCompareOpen(prev => !prev)}
+              className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors flex items-center gap-1.5 ${
+                isSplitCompareOpen
+                  ? 'bg-primary-500 text-[#0B0B0C] border-primary-400 font-semibold'
+                  : 'bg-[#18181C] text-zinc-300 border-white/10 hover:text-white hover:bg-[#222228]'
+              }`}
+              title="Bật/Tắt thanh kéo đối chiếu Trước / Sau trực tiếp trên ảnh (Phím \)"
+            >
+              <span>◧</span>
+              <span className="hidden md:inline">Kéo Trước/Sau</span>
+            </button>
+
+            <button
+              onMouseDown={() => setIsComparingOriginal(true)}
+              onMouseUp={() => setIsComparingOriginal(false)}
+              onMouseLeave={() => setIsComparingOriginal(false)}
+              className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors flex items-center gap-1.5 ${
+                isComparingOriginal
+                  ? 'bg-white text-black border-white font-semibold'
+                  : 'bg-[#18181C] text-zinc-400 border-white/10 hover:text-white hover:bg-[#222228]'
+              }`}
+              title="Nhấn giữ để xem toàn bộ ảnh gốc"
+            >
+              <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                <path strokeLinecap="round" strokeLinejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+              </svg>
+              <span className="hidden xl:inline">Giữ xem gốc</span>
+            </button>
+          </div>
 
           {/* Quick Clear Mask Button in Header */}
           {hasMask && (
@@ -1726,8 +1839,20 @@ export const PhotoStudioWorkspace: React.FC<PhotoStudioWorkspaceProps> = ({
           )}
         </div>
 
-        {/* Right Action Buttons: Guide, Save to Gallery & Export */}
-        <div className="flex items-center gap-2">
+        {/* Right Action Buttons: Mobile Inspector, Guide, Save to Gallery & Export */}
+        <div className="flex items-center gap-1.5 sm:gap-2">
+          {/* Mobile / Tablet Inspector Toggle (< lg) */}
+          <button
+            onClick={() => setIsMobilePanelOpen(prev => !prev)}
+            className={`lg:hidden px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+              isMobilePanelOpen
+                ? 'bg-primary-500 text-[#0B0B0C] border-primary-400 font-semibold'
+                : 'bg-[#18181C] text-zinc-200 border-white/10'
+            }`}
+          >
+            Bảng chỉnh
+          </button>
+
           {/* Quick Guide Trigger Button */}
           <button
             onClick={() => setIsFloatingGuideOpen(prev => !prev)}
@@ -2177,16 +2302,22 @@ export const PhotoStudioWorkspace: React.FC<PhotoStudioWorkspaceProps> = ({
           )}
         </aside>
 
-        {/* Center Interactive Viewport */}
+        {/* Center Interactive Viewport — Color-Accurate Matte Darkroom */}
         <main
           ref={viewportRef}
           onMouseDown={handleMouseDown}
           onMouseMove={handleMouseMove}
           onMouseUp={handleMouseUp}
+          onContextMenu={(e) => {
+            if (currentImageSrc) {
+              e.preventDefault();
+              setStudioContextMenu({ open: true, x: e.clientX, y: e.clientY });
+            }
+          }}
           onWheel={handleWheel}
           onDragOver={(e) => e.preventDefault()}
           onDrop={handleDrop}
-          className={`flex-1 relative overflow-hidden bg-[radial-gradient(#1e293b_1px,transparent_1px)] [background-size:20px_20px] bg-slate-950 flex items-center justify-center cursor-default ${
+          className={`flex-1 relative overflow-hidden bg-[radial-gradient(#232329_1px,transparent_1px)] [background-size:22px_22px] bg-[#0B0B0C] flex items-center justify-center cursor-default ${
             activeTool === 'hand' || isPanning ? 'cursor-grab active:cursor-grabbing' : ''
           }`}
         >
@@ -2530,6 +2661,52 @@ export const PhotoStudioWorkspace: React.FC<PhotoStudioWorkspaceProps> = ({
               style={{ width: imageSize.width, height: imageSize.height }}
             />
 
+            {/* Interactive Split Before / After Curtain Slider (Shortcut: \) */}
+            {isSplitCompareOpen && originalImageSrc && imageSize.width > 0 && (
+              <div
+                className="absolute top-0 left-0 z-20 select-none pointer-events-none"
+                style={{ width: imageSize.width, height: imageSize.height }}
+              >
+                <img
+                  src={originalImageSrc}
+                  alt="Original Before"
+                  className="absolute top-0 left-0 w-full h-full object-cover block"
+                  style={{ clipPath: `inset(0 ${100 - splitPercent}% 0 0)` }}
+                />
+
+                {/* Vertical Brass Split Divider & Draggable Handle */}
+                <div
+                  onMouseDown={(e) => {
+                    e.stopPropagation();
+                    setIsDraggingSplit(true);
+                  }}
+                  className="absolute top-0 bottom-0 w-0.5 bg-primary-400 pointer-events-auto cursor-ew-resize shadow-[0_0_12px_rgba(0,0,0,0.9)]"
+                  style={{ left: `${splitPercent}%` }}
+                >
+                  <div
+                    className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 px-2 py-1 rounded-full bg-[#141418] border border-primary-400 text-primary-300 font-mono text-[10px] font-bold shadow-2xl whitespace-nowrap"
+                    style={{ transform: `translate(-50%, -50%) scale(${1 / Math.max(0.2, zoom)})` }}
+                  >
+                    ◄ | ►
+                  </div>
+                </div>
+
+                {/* Before / After Corner Labels */}
+                <div
+                  className="absolute top-3 left-3 px-2 py-0.5 rounded bg-black/75 border border-white/15 text-[10px] font-mono text-zinc-300"
+                  style={{ transform: `scale(${1 / Math.max(0.2, zoom)})`, transformOrigin: 'top left' }}
+                >
+                  TRƯỚC (GỐC)
+                </div>
+                <div
+                  className="absolute top-3 right-3 px-2 py-0.5 rounded bg-black/75 border border-primary-500/40 text-[10px] font-mono text-primary-300"
+                  style={{ transform: `scale(${1 / Math.max(0.2, zoom)})`, transformOrigin: 'top right' }}
+                >
+                  SAU HẬU KỲ
+                </div>
+              </div>
+            )}
+
             {/* Optical Bokeh Focus Target Crosshair */}
             {(activeTab === 'optical_bokeh' || isPickingFocus) && (
               <div
@@ -2716,268 +2893,162 @@ export const PhotoStudioWorkspace: React.FC<PhotoStudioWorkspaceProps> = ({
           )}
         </main>
 
-        {/* Right Inspector & Controls Sidebar */}
-        <aside className="w-80 md:w-96 flex-none bg-slate-900/90 border-l border-white/10 flex flex-col z-20 backdrop-blur-md">
-          {/* Sidebar Tabs - VisionOS Acrylic Header (3 Balanced Rows: Minimalist Pro Styling) */}
-          <div className="flex flex-col border-b border-white/10 p-2 bg-black/40 gap-1.5">
-            {/* Row 1: Core Edit Suite (4 Equal Columns) */}
-            {/* Row 1: Photoshop Pro Suite (Curves, HSL, Liquify, Retouch) */}
-            <div className="grid grid-cols-4 gap-1">
-              <button
-                onClick={() => {
-                  setActiveTab('curves');
-                  refreshHistogram();
-                }}
-                className={`py-1.5 px-1 rounded-xl text-[10px] font-medium tracking-tight transition-all flex items-center justify-center gap-1.5 truncate border ${
-                  activeTab === 'curves'
-                    ? 'bg-white text-black border-white shadow-sm font-semibold'
-                    : 'text-zinc-400 hover:text-white bg-white/[0.03] hover:bg-white/[0.08] border-white/5 hover:border-white/10'
-                }`}
-                title="Đồ thị Curves & Levels chuyên nghiệp (Phím M)"
-              >
-                <svg className="w-3.5 h-3.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M3 21h18M3 21V3m0 18c3-1 6-7 9-10s6-3 9-6" />
-                </svg>
-                <span className="truncate">Curves</span>
-              </button>
-              <button
-                onClick={() => setActiveTab('hsl')}
-                className={`py-1.5 px-1 rounded-xl text-[10px] font-medium tracking-tight transition-all flex items-center justify-center gap-1.5 truncate border ${
-                  activeTab === 'hsl'
-                    ? 'bg-white text-black border-white shadow-sm font-semibold'
-                    : 'text-zinc-400 hover:text-white bg-white/[0.03] hover:bg-white/[0.08] border-white/5 hover:border-white/10'
-                }`}
-                title="Bộ trộn 8 kênh HSL Selective Color (Phím J)"
-              >
-                <svg className="w-3.5 h-3.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <circle cx="12" cy="12" r="9" strokeWidth={1.8} />
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M12 3a9 9 0 019 9M12 3v18" />
-                </svg>
-                <span className="truncate">HSL 8-Kênh</span>
-              </button>
-              <button
-                onClick={() => {
-                  setActiveTab('liquify');
-                  setActiveTool('liquify');
-                }}
-                className={`py-1.5 px-1 rounded-xl text-[10px] font-medium tracking-tight transition-all flex items-center justify-center gap-1.5 truncate border ${
-                  activeTab === 'liquify'
-                    ? 'bg-white text-black border-white shadow-sm font-semibold'
-                    : 'text-zinc-400 hover:text-white bg-white/[0.03] hover:bg-white/[0.08] border-white/5 hover:border-white/10'
-                }`}
-                title="Nắn thon gọn mặt, mũi, eo Liquify (Phím W)"
-              >
-                <svg className="w-3.5 h-3.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M14 5l7 7m0 0l-7 7m7-7H3" />
-                </svg>
-                <span className="truncate">Liquify</span>
-              </button>
-              <button
-                onClick={() => {
-                  setActiveTab('retouch_brushes');
-                  setActiveTool(retouchBrushType);
-                }}
-                className={`py-1.5 px-1 rounded-xl text-[10px] font-medium tracking-tight transition-all flex items-center justify-center gap-1.5 truncate border ${
-                  activeTab === 'retouch_brushes'
-                    ? 'bg-white text-black border-white shadow-sm font-semibold'
-                    : 'text-zinc-400 hover:text-white bg-white/[0.03] hover:bg-white/[0.08] border-white/5 hover:border-white/10'
-                }`}
-                title="Dodge, Burn & Đóng dấu Clone Stamp (Phím O / S)"
-              >
-                <svg className="w-3.5 h-3.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <circle cx="12" cy="12" r="8" strokeWidth={1.8} />
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M12 2v4m0 12v4M2 12h4m12 0h4" />
-                </svg>
-                <span className="truncate">Retouch</span>
-              </button>
+        {/* Right Inspector & Controls Sidebar — Guided 4-Stage Leica Darkroom Workflow */}
+        <aside className={`${
+          isMobilePanelOpen
+            ? 'fixed inset-x-0 bottom-0 h-[66dvh] z-40 rounded-t-2xl border-t border-white/15 shadow-[0_-20px_60px_rgba(0,0,0,0.85)] flex'
+            : 'hidden'
+        } lg:static lg:h-auto lg:w-96 lg:rounded-none lg:border-t-0 lg:border-l lg:border-white/[0.08] lg:flex flex-none bg-[#111114] flex-col z-20`}>
+          {/* Mobile Sheet Header (< lg) */}
+          <div className="lg:hidden flex items-center justify-between px-4 py-2 border-b border-white/[0.08] bg-[#16161A]">
+            <span className="text-xs font-semibold text-zinc-200">Bảng Chỉnh Sửa Studio</span>
+            <button
+              onClick={() => setIsMobilePanelOpen(false)}
+              className="px-2 py-0.5 rounded bg-white/10 text-xs text-zinc-300"
+            >
+              Thu gọn ✕
+            </button>
+          </div>
+
+          <div className="flex flex-col border-b border-white/[0.08] p-2.5 bg-[#0D0D10] gap-2">
+            {/* Primary 4 Workflow Steps */}
+            <div className="grid grid-cols-4 gap-1 bg-[#141418] p-0.5 rounded-lg border border-white/[0.07]">
+              {[
+                { id: 'frame_pose', step: '01', label: 'Khung & Dáng', defaultTab: 'liquify' as RightSidebarTab },
+                { id: 'skin_detail', step: '02', label: 'Da & Nét', defaultTab: 'beauty_retouch' as RightSidebarTab },
+                { id: 'light_color', step: '03', label: 'Màu & Đèn', defaultTab: 'color_grading' as RightSidebarTab },
+                { id: 'ai_creative', step: '04', label: 'AI & Lớp', defaultTab: 'ai_magic' as RightSidebarTab },
+              ].map((st) => {
+                const isStageActive = activeWorkflowStage === st.id;
+                return (
+                  <button
+                    key={st.id}
+                    onClick={() => {
+                      setActiveTab(st.defaultTab);
+                      if (st.defaultTab === 'liquify') setActiveTool('liquify');
+                      if (st.defaultTab === 'ai_magic') setActiveTool('brush');
+                    }}
+                    className={`py-1.5 px-1 rounded-md text-[11px] transition-colors flex flex-col items-center leading-tight ${
+                      isStageActive
+                        ? 'bg-[#222229] text-primary-300 border border-primary-500/35 font-semibold'
+                        : 'text-zinc-400 hover:text-zinc-200 border border-transparent'
+                    }`}
+                  >
+                    <span className="text-[9px] font-mono opacity-65">{st.step}</span>
+                    <span className="truncate max-w-full mt-0.5">{st.label}</span>
+                  </button>
+                );
+              })}
             </div>
 
-            {/* Row 2: Core Edit Suite (4 Equal Columns) */}
-            <div className="grid grid-cols-4 gap-1">
-              <button
-                onClick={() => {
-                  setActiveTab('color_grading');
-                  if (activeTool === 'brush' || activeTool === 'eraser') setActiveTool('select');
-                }}
-                className={`py-1.5 px-1 rounded-xl text-[10px] font-medium tracking-tight transition-all flex items-center justify-center gap-1.5 truncate border ${
-                  activeTab === 'color_grading'
-                    ? 'bg-white text-black border-white shadow-sm font-semibold'
-                    : 'text-zinc-400 hover:text-white bg-white/[0.03] hover:bg-white/[0.08] border-white/5 hover:border-white/10'
-                }`}
-                title="Chỉnh màu quang học & LUTs (Phím G)"
-              >
-                <svg className="w-3.5 h-3.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M7 21a4 4 0 01-4-4 4 4 0 014-4c.8 0 1.5.3 2.1.8l6.3-6.3a2 2 0 112.8 2.8l-6.3 6.3c.5.6.8 1.3.8 2.1a4 4 0 01-4 4z" />
-                </svg>
-                <span className="truncate">Màu Sắc</span>
-              </button>
-              <button
-                onClick={() => {
-                  setActiveTab('ai_magic');
-                  if (activeTool === 'select' || activeTool === 'color') setActiveTool('brush');
-                }}
-                className={`py-1.5 px-1 rounded-xl text-[10px] font-medium tracking-tight transition-all flex items-center justify-center gap-1.5 truncate border ${
-                  activeTab === 'ai_magic'
-                    ? 'bg-white text-black border-white shadow-sm font-semibold'
-                    : 'text-zinc-400 hover:text-white bg-white/[0.03] hover:bg-white/[0.08] border-white/5 hover:border-white/10'
-                }`}
-                title="AI Magic Inpaint & Prompt (Phím B)"
-              >
-                <svg className="w-3.5 h-3.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
-                </svg>
-                <span className="truncate">Magic AI</span>
-              </button>
-              <button
-                onClick={() => setActiveTab('layers')}
-                className={`py-1.5 px-1 rounded-xl text-[10px] font-medium tracking-tight transition-all flex items-center justify-center gap-1.5 truncate border ${
-                  activeTab === 'layers'
-                    ? 'bg-white text-black border-white shadow-sm font-semibold'
-                    : 'text-zinc-400 hover:text-white bg-white/[0.03] hover:bg-white/[0.08] border-white/5 hover:border-white/10'
-                }`}
-                title="Quản lý Layer & Blend Modes"
-              >
-                <svg className="w-3.5 h-3.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
-                </svg>
-                <span className="truncate">Layers ({layers.length})</span>
-              </button>
-              <button
-                onClick={() => setActiveTab('transform')}
-                className={`py-1.5 px-1 rounded-xl text-[10px] font-medium tracking-tight transition-all flex items-center justify-center gap-1.5 truncate border ${
-                  activeTab === 'transform'
-                    ? 'bg-white text-black border-white shadow-sm font-semibold'
-                    : 'text-zinc-400 hover:text-white bg-white/[0.03] hover:bg-white/[0.08] border-white/5 hover:border-white/10'
-                }`}
-                title="Cắt khung hình & Biến đổi hình học (Phím C)"
-              >
-                <svg className="w-3.5 h-3.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
-                </svg>
-                <span className="truncate">Biến Đổi</span>
-              </button>
+            {/* Contextual Sub-Tools for Active Workflow Stage ONLY */}
+            <div className="flex flex-wrap gap-1">
+              {activeWorkflowStage === 'frame_pose' &&
+                [
+                  { id: 'liquify' as RightSidebarTab, label: 'Nắn Liquify (W)', onPick: () => setActiveTool('liquify') },
+                  { id: 'transform' as RightSidebarTab, label: 'Cắt & Xoay (C)', onPick: () => setActiveTool('crop') },
+                  { id: 'expression' as RightSidebarTab, label: 'Biểu Cảm 3D' },
+                  { id: 'layers' as RightSidebarTab, label: `Layers (${layers.length})` },
+                ].map((sub) => (
+                  <button
+                    key={sub.id}
+                    onClick={() => {
+                      setActiveTab(sub.id);
+                      sub.onPick?.();
+                    }}
+                    className={`flex-1 min-w-[45%] py-1.5 px-2.5 rounded-md text-[11px] border transition-colors ${
+                      activeTab === sub.id
+                        ? 'bg-primary-500 text-[#0B0B0C] border-primary-400 font-semibold'
+                        : 'bg-[#17171C] text-zinc-300 hover:text-white border-white/[0.07]'
+                    }`}
+                  >
+                    {sub.label}
+                  </button>
+                ))}
+
+              {activeWorkflowStage === 'skin_detail' &&
+                [
+                  { id: 'beauty_retouch' as RightSidebarTab, label: 'Mịn Da Tách Tần Số' },
+                  {
+                    id: 'retouch_brushes' as RightSidebarTab,
+                    label: 'Dodge/Burn & Xóa Mụn (O/S)',
+                    onPick: () => setActiveTool(retouchBrushType),
+                  },
+                ].map((sub) => (
+                  <button
+                    key={sub.id}
+                    onClick={() => {
+                      setActiveTab(sub.id);
+                      sub.onPick?.();
+                    }}
+                    className={`flex-1 py-1.5 px-2.5 rounded-md text-[11px] border transition-colors ${
+                      activeTab === sub.id
+                        ? 'bg-primary-500 text-[#0B0B0C] border-primary-400 font-semibold'
+                        : 'bg-[#17171C] text-zinc-300 hover:text-white border-white/[0.07]'
+                    }`}
+                  >
+                    {sub.label}
+                  </button>
+                ))}
+
+              {activeWorkflowStage === 'light_color' &&
+                [
+                  { id: 'color_grading' as RightSidebarTab, label: 'Màu & LUTs' },
+                  { id: 'curves' as RightSidebarTab, label: 'Curves (M)', onPick: () => refreshHistogram() },
+                  { id: 'hsl' as RightSidebarTab, label: 'HSL 8-Màu (J)' },
+                  { id: 'studio_lighting' as RightSidebarTab, label: 'Đèn 3D' },
+                  { id: 'optical_bokeh' as RightSidebarTab, label: 'Khẩu Độ Bokeh' },
+                  { id: 'gobo' as RightSidebarTab, label: 'Bóng Gobo' },
+                ].map((sub) => (
+                  <button
+                    key={sub.id}
+                    onClick={() => {
+                      setActiveTab(sub.id);
+                      sub.onPick?.();
+                    }}
+                    className={`flex-1 min-w-[30%] py-1.5 px-2 rounded-md text-[11px] border transition-colors truncate ${
+                      activeTab === sub.id
+                        ? 'bg-primary-500 text-[#0B0B0C] border-primary-400 font-semibold'
+                        : 'bg-[#17171C] text-zinc-300 hover:text-white border-white/[0.07]'
+                    }`}
+                  >
+                    {sub.label}
+                  </button>
+                ))}
+
+              {activeWorkflowStage === 'ai_creative' &&
+                [
+                  {
+                    id: 'ai_magic' as RightSidebarTab,
+                    label: 'Magic AI Inpaint (B)',
+                    onPick: () => {
+                      if (activeTool === 'select' || activeTool === 'color') setActiveTool('brush');
+                    },
+                  },
+                  { id: 'wardrobe' as RightSidebarTab, label: 'Thay Trang Phục' },
+                  { id: 'atmosphere' as RightSidebarTab, label: 'Khí Quyển' },
+                  { id: 'instructions' as RightSidebarTab, label: 'Hướng Dẫn (F1)' },
+                ].map((sub) => (
+                  <button
+                    key={sub.id}
+                    onClick={() => {
+                      setActiveTab(sub.id);
+                      sub.onPick?.();
+                    }}
+                    className={`flex-1 min-w-[45%] py-1.5 px-2.5 rounded-md text-[11px] border transition-colors ${
+                      activeTab === sub.id
+                        ? 'bg-primary-500 text-[#0B0B0C] border-primary-400 font-semibold'
+                        : 'bg-[#17171C] text-zinc-300 hover:text-white border-white/[0.07]'
+                    }`}
+                  >
+                    {sub.label}
+                  </button>
+                ))}
             </div>
 
-            {/* Row 3: Breakthrough Zero-API Optical & Retouch Suite (4 Equal Columns) */}
-            <div className="grid grid-cols-4 gap-1">
-              <button
-                onClick={() => setActiveTab('beauty_retouch')}
-                className={`py-1.5 px-1 rounded-xl text-[10px] font-medium tracking-tight transition-all flex items-center justify-center gap-1.5 truncate border ${
-                  activeTab === 'beauty_retouch'
-                    ? 'bg-white text-black border-white shadow-sm font-semibold'
-                    : 'text-zinc-400 hover:text-white bg-white/[0.03] hover:bg-white/[0.08] border-white/5 hover:border-white/10'
-                }`}
-                title="Tách tần số & làm mịn da giữ 100% vân da thật (0 API)"
-              >
-                <svg className="w-3.5 h-3.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-                <span className="truncate">Mịn Da</span>
-              </button>
-              <button
-                onClick={() => setActiveTab('optical_bokeh')}
-                className={`py-1.5 px-1 rounded-xl text-[10px] font-medium tracking-tight transition-all flex items-center justify-center gap-1.5 truncate border ${
-                  activeTab === 'optical_bokeh'
-                    ? 'bg-white text-black border-white shadow-sm font-semibold'
-                    : 'text-zinc-400 hover:text-white bg-white/[0.03] hover:bg-white/[0.08] border-white/5 hover:border-white/10'
-                }`}
-                title="Xóa phông khẩu độ quang học f/1.2 - f/16 & Chọn điểm nét (0 API)"
-              >
-                <svg className="w-3.5 h-3.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
-                </svg>
-                <span className="truncate">Khẩu Độ</span>
-              </button>
-              <button
-                onClick={() => setActiveTab('studio_lighting')}
-                className={`py-1.5 px-1 rounded-xl text-[10px] font-medium tracking-tight transition-all flex items-center justify-center gap-1.5 truncate border ${
-                  activeTab === 'studio_lighting'
-                    ? 'bg-white text-black border-white shadow-sm font-semibold'
-                    : 'text-zinc-400 hover:text-white bg-white/[0.03] hover:bg-white/[0.08] border-white/5 hover:border-white/10'
-                }`}
-                title="Phòng đèn studio 3D ảo trực quan (0 API Preview)"
-              >
-                <svg className="w-3.5 h-3.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
-                </svg>
-                <span className="truncate">Đèn 3D</span>
-              </button>
-              <button
-                onClick={() => setActiveTab('gobo')}
-                className={`py-1.5 px-1 rounded-xl text-[10px] font-medium tracking-tight transition-all flex items-center justify-center gap-1.5 truncate border ${
-                  activeTab === 'gobo'
-                    ? 'bg-white text-black border-white shadow-sm font-semibold'
-                    : 'text-zinc-400 hover:text-white bg-white/[0.03] hover:bg-white/[0.08] border-white/5 hover:border-white/10'
-                }`}
-                title="Hắt bóng râm Gobo 3D & Spotlight quang học"
-              >
-                <svg className="w-3.5 h-3.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M13 10V3L4 14h7v7l9-11h-7z" />
-                </svg>
-                <span className="truncate">Gobo 3D</span>
-              </button>
-            </div>
 
-            {/* Row 4: Neural Character, Atmosphere & Guide (4 Equal Columns) */}
-            <div className="grid grid-cols-4 gap-1">
-              <button
-                onClick={() => setActiveTab('wardrobe')}
-                className={`py-1.5 px-1 rounded-xl text-[10px] font-medium tracking-tight transition-all flex items-center justify-center gap-1.5 truncate border ${
-                  activeTab === 'wardrobe'
-                    ? 'bg-white text-black border-white shadow-sm font-semibold'
-                    : 'text-zinc-400 hover:text-white bg-white/[0.03] hover:bg-white/[0.08] border-white/5 hover:border-white/10'
-                }`}
-                title="Thay trang phục ảo Virtual Wardrobe"
-              >
-                <svg className="w-3.5 h-3.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                </svg>
-                <span className="truncate">Wardrobe</span>
-              </button>
-              <button
-                onClick={() => setActiveTab('expression')}
-                className={`py-1.5 px-1 rounded-xl text-[10px] font-medium tracking-tight transition-all flex items-center justify-center gap-1.5 truncate border ${
-                  activeTab === 'expression'
-                    ? 'bg-white text-black border-white shadow-sm font-semibold'
-                    : 'text-zinc-400 hover:text-white bg-white/[0.03] hover:bg-white/[0.08] border-white/5 hover:border-white/10'
-                }`}
-                title="Điêu khắc vi biểu cảm, tuổi tác & hướng nhìn 3D"
-              >
-                <svg className="w-3.5 h-3.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
-                </svg>
-                <span className="truncate">Sculptor</span>
-              </button>
-              <button
-                onClick={() => setActiveTab('atmosphere')}
-                className={`py-1.5 px-1 rounded-xl text-[10px] font-medium tracking-tight transition-all flex items-center justify-center gap-1.5 truncate border ${
-                  activeTab === 'atmosphere'
-                    ? 'bg-white text-black border-white shadow-sm font-semibold'
-                    : 'text-zinc-400 hover:text-white bg-white/[0.03] hover:bg-white/[0.08] border-white/5 hover:border-white/10'
-                }`}
-                title="Hiệu ứng thời tiết và khí quyển thể tích (Mưa, Tuyết, Fog)"
-              >
-                <svg className="w-3.5 h-3.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 00-9.78 2.096A4.001 4.001 0 003 15z" />
-                </svg>
-                <span className="truncate">Khí Quyển</span>
-              </button>
-              <button
-                onClick={() => setActiveTab('instructions')}
-                className={`py-1.5 px-1 rounded-xl text-[10px] font-medium tracking-tight transition-all flex items-center justify-center gap-1.5 truncate border ${
-                  activeTab === 'instructions'
-                    ? 'bg-amber-400 text-black border-amber-400 shadow-sm font-bold'
-                    : 'text-amber-300/80 hover:text-amber-200 bg-amber-500/10 hover:bg-amber-500/20 border-amber-500/20 hover:border-amber-500/40'
-                }`}
-                title="Mục hướng dẫn chi tiết & bảng phím tắt (Phím F1 hoặc ?)"
-              >
-                <svg className="w-3.5 h-3.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
-                </svg>
-                <span className="truncate">Hướng Dẫn</span>
-              </button>
-            </div>
+
+
           </div>
 
           {/* Sidebar Content Scrollable Area */}

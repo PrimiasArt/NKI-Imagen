@@ -11,6 +11,7 @@ import {
   PromptHistoryItem, 
   getRecentPromptGenerations 
 } from '../services/promptHistoryService';
+import { LeicaPromptCards } from './LeicaPromptCards';
 
 interface JsonPromptEditorProps {
   value: string;
@@ -41,6 +42,20 @@ export const JsonPromptEditor: React.FC<JsonPromptEditorProps> = ({
   const [activeHistoryIndex, setActiveHistoryIndex] = useState<number>(-1);
   const [showHistoryMenu, setShowHistoryMenu] = useState<boolean>(false);
   const [historyNotice, setHistoryNotice] = useState<string | null>(null);
+  const [editorMode, setEditorMode] = useState<'visual' | 'json'>(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('nki_leica_prompt_view');
+      if (saved === 'visual' || saved === 'json') return saved;
+    }
+    return 'visual';
+  });
+
+  const handleSwitchEditorMode = (mode: 'visual' | 'json') => {
+    setEditorMode(mode);
+    try {
+      localStorage.setItem('nki_leica_prompt_view', mode);
+    } catch {}
+  };
 
   // Sync history on mount and on custom events
   useEffect(() => {
@@ -408,16 +423,48 @@ export const JsonPromptEditor: React.FC<JsonPromptEditorProps> = ({
           })}
         </div>
 
-        {/* Current Active Field Context Pill */}
-        {activeField && (
-          <div className="flex items-center gap-1.5 text-[9px] font-mono text-white/40 bg-white/5 px-2.5 py-1 rounded-lg border border-white/5">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-            <span>field: <strong className="text-white/80">{activeField}</strong></span>
+        {/* Mode Switcher: Leica Visual Cards vs Raw JSON + Current Active Field */}
+        <div className="flex items-center gap-2 ml-auto">
+          {activeField && editorMode === 'json' && (
+            <div className="hidden sm:flex items-center gap-1.5 text-[9px] font-mono text-white/40 bg-white/5 px-2.5 py-1 rounded-lg border border-white/5">
+              <span className="w-1.5 h-1.5 rounded-full bg-primary-400" />
+              <span>field: <strong className="text-white/80">{activeField}</strong></span>
+            </div>
+          )}
+
+          <div className="inline-flex items-center bg-[#0D0D10] p-0.5 rounded-lg border border-white/[0.08]">
+            <button
+              type="button"
+              onClick={() => handleSwitchEditorMode('visual')}
+              className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors ${
+                editorMode === 'visual'
+                  ? 'bg-[#222228] text-primary-300 border border-primary-500/35'
+                  : 'text-zinc-400 hover:text-zinc-200 border border-transparent'
+              }`}
+              title="Giao diện Thẻ Nhiếp Ảnh Trực Quan (Dễ dùng, không lo lỗi dấu JSON)"
+            >
+              Thẻ Nhiếp Ảnh
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSwitchEditorMode('json')}
+              className={`px-2.5 py-1 rounded-md text-[11px] font-mono transition-colors ${
+                editorMode === 'json'
+                  ? 'bg-[#222228] text-primary-300 border border-primary-500/35'
+                  : 'text-zinc-400 hover:text-zinc-200 border border-transparent'
+              }`}
+              title="Soạn thảo mã 12-Field JSON nguyên bản"
+            >
+              {'{ } JSON'}
+            </button>
           </div>
-        )}
+        </div>
       </div>
 
-      {/* Main Textarea */}
+      {/* Visual Photography Cards OR Raw JSON Textarea */}
+      {editorMode === 'visual' ? (
+        <LeicaPromptCards value={value} onChange={onChange} />
+      ) : (
       <div className="relative">
         <textarea
           ref={textareaRef}
@@ -531,6 +578,7 @@ export const JsonPromptEditor: React.FC<JsonPromptEditorProps> = ({
           </div>
         )}
       </div>
+      )}
     </div>
   );
 };
