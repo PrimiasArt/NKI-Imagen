@@ -112,14 +112,17 @@ export const ConsistencyLockModal: React.FC<ConsistencyLockModalProps> = ({
         {/* Header */}
         <div className="p-6 border-b border-white/10 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-xl shadow-inner">
-              🔒
+            <div className="w-10 h-10 rounded-xl bg-primary-500/15 border border-primary-500/35 flex items-center justify-center text-primary-300">
+              <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+                <rect x="4" y="11" width="16" height="10" rx="2" />
+                <path strokeLinecap="round" strokeLinejoin="round" d="M8 11V7a4 4 0 018 0v4" />
+              </svg>
             </div>
             <div>
-              <h3 className="text-lg font-black text-white tracking-tight flex items-center gap-2">
+              <h3 className="text-base font-bold text-white tracking-tight flex items-center gap-2">
                 <span>Character & Style Consistency Lock</span>
-                <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40">
-                  Actor DNA
+                <span className="text-[9px] font-mono uppercase px-2 py-0.5 rounded bg-primary-500/15 text-primary-300 border border-primary-500/35">
+                  Identity Lock
                 </span>
               </h3>
               <p className="text-xs text-white/50 mt-0.5">
@@ -129,7 +132,7 @@ export const ConsistencyLockModal: React.FC<ConsistencyLockModalProps> = ({
           </div>
           <button
             onClick={onClose}
-            className="w-8 h-8 rounded-full bg-white/5 hover:bg-white/15 text-white/60 hover:text-white flex items-center justify-center transition-all"
+            className="w-8 h-8 rounded-lg bg-white/5 hover:bg-white/15 text-white/60 hover:text-white flex items-center justify-center transition-colors border border-white/10"
           >
             ✕
           </button>
@@ -138,17 +141,17 @@ export const ConsistencyLockModal: React.FC<ConsistencyLockModalProps> = ({
         {/* Master Switch Bar */}
         <div className="px-6 py-3.5 bg-white/[0.02] border-b border-white/5 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <span className={`w-3 h-3 rounded-full ${lockEnabled ? 'bg-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.8)] animate-pulse' : 'bg-white/20'}`} />
-            <span className="text-xs font-bold text-white">
+            <span className={`w-2.5 h-2.5 rounded-full ${lockEnabled ? 'bg-primary-400' : 'bg-white/20'}`} />
+            <span className="text-xs font-semibold text-white">
               {lockEnabled ? 'Đang BẬT khóa nhất quán nhân vật' : 'Đang TẮT khóa nhất quán'}
             </span>
           </div>
           <button
             type="button"
             onClick={handleToggleLock}
-            className={`px-4 py-1.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all border ${
+            className={`px-4 py-1.5 rounded-lg text-xs font-semibold uppercase tracking-wider transition-colors border ${
               lockEnabled
-                ? 'bg-amber-500 text-black border-amber-400 shadow-[0_0_15px_rgba(251,191,36,0.35)]'
+                ? 'bg-primary-500 text-[#0B0B0C] border-primary-400'
                 : 'bg-white/10 text-white/70 border-white/15 hover:bg-white/20'
             }`}
           >
@@ -161,15 +164,15 @@ export const ConsistencyLockModal: React.FC<ConsistencyLockModalProps> = ({
           {!isCreating ? (
             <>
               <div className="flex items-center justify-between">
-                <span className="text-xs font-black uppercase tracking-wider text-white/40">
+                <span className="text-xs font-bold uppercase tracking-wider text-white/40">
                   Danh Bạ Nhân Vật Đã Lưu ({personas.length})
                 </span>
                 <button
                   type="button"
                   onClick={() => setIsCreating(true)}
-                  className="px-3 py-1.5 bg-primary-500/20 hover:bg-primary-500/30 text-primary-300 border border-primary-500/40 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-1.5 transition-all active:scale-95"
+                  className="px-3 py-1.5 bg-primary-500/15 hover:bg-primary-500/25 text-primary-300 border border-primary-500/35 rounded-lg text-xs font-semibold uppercase tracking-wider flex items-center gap-1.5 transition-colors"
                 >
-                  <span>＋</span>
+                  <span>+</span>
                   <span>Tạo Nhân Vật Mới</span>
                 </button>
               </div>
@@ -182,23 +185,23 @@ export const ConsistencyLockModal: React.FC<ConsistencyLockModalProps> = ({
                     <div
                       key={p.id}
                       onClick={() => handleSelectPersona(p)}
-                      className={`p-4 rounded-2xl border transition-all cursor-pointer relative group flex flex-col justify-between ${
+                      className={`p-4 rounded-xl border transition-colors cursor-pointer relative group flex flex-col justify-between ${
                         isSelected
-                          ? 'bg-amber-500/10 border-amber-400/50 shadow-[0_0_20px_rgba(251,191,36,0.2)]'
+                          ? 'bg-primary-500/15 border-primary-400/60'
                           : 'bg-white/[0.03] border-white/10 hover:border-white/25 hover:bg-white/[0.05]'
                       }`}
                     >
                       <div>
                         <div className="flex items-start justify-between gap-2">
                           <div className="flex items-center gap-2.5">
-                            <div className="w-10 h-10 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center text-lg font-black text-white/80">
+                            <div className="w-10 h-10 rounded-lg bg-white/10 border border-white/15 flex items-center justify-center text-base font-mono font-semibold text-primary-300">
                               {p.name.charAt(0)}
                             </div>
                             <div>
-                              <h4 className="text-sm font-black text-white flex items-center gap-2">
+                              <h4 className="text-sm font-bold text-white flex items-center gap-2">
                                 <span>{p.name}</span>
                                 {isSelected && (
-                                  <span className="text-[9px] bg-amber-500 text-black font-black px-1.5 py-0.2 rounded-md">
+                                  <span className="text-[9px] bg-primary-500 text-[#0B0B0C] font-mono font-bold px-1.5 py-0.5 rounded">
                                     LOCKED
                                   </span>
                                 )}
@@ -366,7 +369,7 @@ export const ConsistencyLockModal: React.FC<ConsistencyLockModalProps> = ({
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-black text-xs uppercase tracking-wider transition-all shadow-lg active:scale-95"
+                  className="px-5 py-2 rounded-lg bg-primary-500 hover:bg-primary-400 text-[#0B0B0C] font-semibold text-xs uppercase tracking-wider transition-colors"
                 >
                   Lưu & Khóa Nhân Vật
                 </button>

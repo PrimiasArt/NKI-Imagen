@@ -30,7 +30,7 @@ export const PromptQualityMeter: React.FC<PromptQualityMeterProps> = ({
       setEnrichNotice(null);
       const enriched = await autoEnrichPrompt(jsonPrompt);
       onEnrichSuccess(enriched);
-      setEnrichNotice('✨ Đã nâng cấp các chiều điện ảnh thành công!');
+      setEnrichNotice('Đã nâng cấp các chiều điện ảnh thành công');
       setTimeout(() => setEnrichNotice(null), 3000);
     } catch (err: any) {
       console.error('Auto-enrich error:', err);
@@ -104,20 +104,20 @@ export const PromptQualityMeter: React.FC<PromptQualityMeterProps> = ({
       {/* Floating Notice Toast */}
       {enrichNotice && (
         <div className="absolute left-0 top-full mt-2 z-50 animate-in fade-in slide-in-from-top-1">
-          <div className="glass-card px-3 py-1.5 rounded-xl border border-amber-500/40 bg-slate-950/95 text-xs font-bold text-amber-200 shadow-xl flex items-center gap-2">
-            <span>⚡</span>
+          <div className="glass-card px-3 py-1.5 rounded-lg border border-primary-500/40 bg-slate-950/95 text-xs font-semibold text-primary-300 shadow-xl flex items-center gap-2">
+            <span className="w-1.5 h-1.5 rounded-full bg-primary-400" />
             <span>{enrichNotice}</span>
           </div>
         </div>
       )}
 
-      {/* Expanded VisionOS Inspection Drawer */}
+      {/* Expanded Leica Exposure Meter Drawer */}
       {isExpanded && (
-        <div className="absolute left-0 top-full mt-2 w-80 sm:w-96 p-4 rounded-2xl glass-card border border-white/15 bg-slate-950/95 backdrop-blur-2xl shadow-2xl z-50 space-y-3.5 animate-in fade-in zoom-in-95 duration-200">
+        <div className="absolute left-0 top-full mt-2 w-80 sm:w-96 p-4 rounded-xl glass-card border border-white/15 bg-slate-950/95 shadow-2xl z-50 space-y-3.5 animate-in fade-in zoom-in-95 duration-200">
           <div className="flex justify-between items-center pb-2 border-b border-white/10">
             <div className="flex items-center gap-2">
-              <span className="text-sm">🎯</span>
-              <h4 className="text-xs font-black uppercase text-white tracking-wider">
+              <span className="w-2 h-2 rounded-full bg-primary-400" />
+              <h4 className="text-xs font-semibold uppercase text-white tracking-wider">
                 Phân Tích Chi Tiết 6 Chiều
               </h4>
             </div>
@@ -129,20 +129,20 @@ export const PromptQualityMeter: React.FC<PromptQualityMeterProps> = ({
             </button>
           </div>
 
-          {/* 6 Dimension Radar / Progress Bars */}
+          {/* 6 Dimension Progress Bars */}
           <div className="space-y-2">
             {[
-              { key: 'subject', label: 'Chủ Thể (Subject)', val: quality.dimensionScores.subject, icon: '👤' },
-              { key: 'lighting', label: 'Ánh Sáng (Lighting)', val: quality.dimensionScores.lighting, icon: '⚡' },
-              { key: 'composition', label: 'Bố Cục (Composition)', val: quality.dimensionScores.composition, icon: '📐' },
-              { key: 'camera', label: 'Góc Máy & Lens', val: quality.dimensionScores.camera, icon: '📷' },
-              { key: 'style', label: 'Phong Cách (Style)', val: quality.dimensionScores.style, icon: '🎨' },
-              { key: 'details', label: 'Vi Mô & Bề Mặt', val: quality.dimensionScores.details, icon: '💎' },
+              { key: 'subject', code: '01', label: 'Chủ Thể (Subject)', val: quality.dimensionScores.subject },
+              { key: 'lighting', code: '02', label: 'Ánh Sáng (Lighting)', val: quality.dimensionScores.lighting },
+              { key: 'composition', code: '03', label: 'Bố Cục (Composition)', val: quality.dimensionScores.composition },
+              { key: 'camera', code: '04', label: 'Góc Máy & Lens', val: quality.dimensionScores.camera },
+              { key: 'style', code: '05', label: 'Phong Cách (Style)', val: quality.dimensionScores.style },
+              { key: 'details', code: '06', label: 'Vi Mô & Bề Mặt', val: quality.dimensionScores.details },
             ].map(dim => (
               <div key={dim.key} className="space-y-1">
                 <div className="flex justify-between text-[10px]">
-                  <span className="text-white/70 flex items-center gap-1">
-                    <span>{dim.icon}</span>
+                  <span className="text-white/70 flex items-center gap-1.5">
+                    <span className="font-mono text-[9px] text-primary-400">{dim.code}</span>
                     <span>{dim.label}</span>
                   </span>
                   <span className="font-mono font-bold text-white/90">{dim.val}%</span>
@@ -160,8 +160,8 @@ export const PromptQualityMeter: React.FC<PromptQualityMeterProps> = ({
           {/* Strengths */}
           {quality.strengths.length > 0 && (
             <div className="space-y-1 pt-1 border-t border-white/5">
-              <span className="text-[10px] font-black uppercase text-emerald-400 tracking-wider flex items-center gap-1">
-                <span>✓</span> Điểm mạnh
+              <span className="text-[10px] font-mono font-semibold uppercase text-emerald-400 tracking-wider flex items-center gap-1.5">
+                <span>+</span> Điểm mạnh
               </span>
               <ul className="text-[11px] text-white/70 space-y-0.5 list-disc list-inside">
                 {quality.strengths.map((s, i) => (
@@ -174,8 +174,8 @@ export const PromptQualityMeter: React.FC<PromptQualityMeterProps> = ({
           {/* Improvements */}
           {quality.improvements.length > 0 && (
             <div className="space-y-1 pt-1 border-t border-white/5">
-              <span className="text-[10px] font-black uppercase text-amber-400 tracking-wider flex items-center gap-1">
-                <span>💡</span> Gợi ý nâng cấp
+              <span className="text-[10px] font-mono font-semibold uppercase text-primary-300 tracking-wider flex items-center gap-1.5">
+                <span>•</span> Gợi ý nâng cấp
               </span>
               <ul className="text-[11px] text-white/70 space-y-0.5 list-disc list-inside">
                 {quality.improvements.map((imp, i) => (
@@ -187,11 +187,11 @@ export const PromptQualityMeter: React.FC<PromptQualityMeterProps> = ({
 
           {/* Warnings (AI Traps) */}
           {quality.warnings.length > 0 && (
-            <div className="space-y-1 pt-1 border-t border-white/5 bg-rose-500/10 p-2 rounded-xl border border-rose-500/20">
-              <span className="text-[10px] font-black uppercase text-rose-400 tracking-wider flex items-center gap-1">
-                <span>⚠️</span> Cảnh báo bẫy AI
+            <div className="space-y-1 pt-1 border-t border-white/5 bg-red-500/10 p-2 rounded-lg border border-red-500/20">
+              <span className="text-[10px] font-mono font-semibold uppercase text-red-400 tracking-wider flex items-center gap-1.5">
+                <span>!</span> Cảnh báo bẫy AI
               </span>
-              <ul className="text-[11px] text-rose-200 space-y-0.5 list-disc list-inside">
+              <ul className="text-[11px] text-red-300 space-y-0.5 list-disc list-inside">
                 {quality.warnings.map((w, i) => (
                   <li key={i} className="leading-tight">{w}</li>
                 ))}
@@ -201,14 +201,14 @@ export const PromptQualityMeter: React.FC<PromptQualityMeterProps> = ({
 
           {/* Footer CTA */}
           <div className="pt-2 border-t border-white/10 flex items-center justify-between">
-            <span className="text-[9px] text-white/40">Powered by Gemini Cinematography</span>
+            <span className="text-[9px] font-mono text-white/40">OPTICAL METER · 6D</span>
             <button
               type="button"
               onClick={handleAutoEnrich}
               disabled={isEnriching}
-              className="px-3 py-1.5 bg-primary-500 hover:bg-primary-400 text-black text-[10px] font-black uppercase tracking-wider rounded-xl transition-all shadow-md active:scale-95 disabled:opacity-50"
+              className="px-3 py-1.5 bg-primary-500 hover:bg-primary-400 text-black text-[10px] font-semibold uppercase tracking-wider rounded-lg transition-all active:scale-95 disabled:opacity-50"
             >
-              {isEnriching ? 'Đang xử lý...' : '⚡ Tối ưu ngay'}
+              {isEnriching ? 'Đang xử lý...' : 'Tối ưu ngay'}
             </button>
           </div>
         </div>

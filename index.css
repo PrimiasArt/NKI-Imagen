@@ -1,9 +1,10 @@
 /* ===================================================================
-   NKI STUDIO — LEICA TITANIUM & BRASS OPTICAL DARKROOM DESIGN SYSTEM
-   - Neutral color-accurate matte anodized darkroom surfaces (#0B0B0C / #131316)
-   - Brushed Champagne Brass accents (#C8A97E) & Leica Red micro-dot (#D9232E)
+   NKI STUDIO — LEICA TITANIUM & BRASS DUAL-FINISH DESIGN SYSTEM
+   - Darkroom Finish: Matte anodized black (#0B0B0C / #131316) & Champagne Brass (#C8A97E)
+   - Atelier Light Finish: Silver Chrome & Warm Archival Stone (#E5E1D8 / #FAF9F5) & Deep Bronze (#7A5B30)
+   - Leica Red optical release micro-dot (#D9232E)
    - Precision machined 8px-12px architectural corners, 1px hairline bezels
-   - Zero neon glow, zero color cast, zero bouncy panel hover distractions
+   - Zero neon glow, zero rainbow gradients, zero cartoon distractions
    =================================================================== */
 
 @keyframes galleryStaggeredFadeIn {
@@ -45,21 +46,32 @@
   -moz-osx-font-smoothing: grayscale;
 }
 
+:root {
+  color-scheme: dark light;
+}
+
 html {
   scroll-behavior: smooth;
+  scroll-padding-top: 6.75rem;
   accent-color: var(--primary-500, #c8a97e);
 }
 
+html.dark-mode,
 .dark-mode {
   color-scheme: dark;
   --scrollbar-thumb: #52525b;
   --scrollbar-track: #101012;
+  --leica-subbar-bg: rgba(13, 13, 15, 0.94);
+  --leica-subbar-border: rgba(255, 255, 255, 0.07);
 }
 
+html.light-mode,
 .light-mode {
   color-scheme: light;
-  --scrollbar-thumb: #8a867c;
-  --scrollbar-track: #ebe9e2;
+  --scrollbar-thumb: #9e998c;
+  --scrollbar-track: #e4e0d6;
+  --leica-subbar-bg: rgba(238, 235, 226, 0.96);
+  --leica-subbar-border: #cbc5b6;
 }
 
 ::selection {
@@ -75,7 +87,7 @@ html {
 body {
   min-height: 100vh;
   overflow-x: hidden;
-  transition: background-color 0.25s ease, color 0.2s ease;
+  transition: background-color 0.22s ease, color 0.18s ease;
 }
 
 .dark-mode body {
@@ -85,17 +97,17 @@ body {
 }
 
 .light-mode body {
-  background-color: #f4f3ee !important;
-  background-image: linear-gradient(180deg, var(--bg-color-1, #f7f6f2) 0%, var(--bg-color-2, #eeece5) 100%) !important;
+  background-color: #e4e0d6 !important;
+  background-image: linear-gradient(180deg, var(--bg-color-1, #e8e4da) 0%, var(--bg-color-2, #dcd7ca) 100%) !important;
   background-attachment: fixed !important;
-  color: var(--text-color, #171614) !important;
+  color: var(--text-color, #181715) !important;
 }
 
 .neural-accent {
   display: none !important;
 }
 
-/* Standard Scrollbar Theming with WebKit Legacy Fallback */
+/* Standard Scrollbar Theming with WebKit Legacy Fallback (Never transition scrollbar-color) */
 html,
 .custom-scrollbar {
   scrollbar-color: var(--scrollbar-thumb, #52525b) var(--scrollbar-track, #101012);
@@ -131,6 +143,7 @@ html,
 
 .rounded-\[2\.5rem\],
 .rounded-\[2rem\],
+.rounded-\[32px\],
 .rounded-3xl {
   border-radius: 0.875rem !important;
 }
@@ -140,7 +153,7 @@ html,
 }
 
 /* ===================================================
-   ANODIZED TITANIUM & GUNMETAL CARDS (.glass-card)
+   ANODIZED TITANIUM & ARCHIVAL IVORY CARDS (.glass-card)
    =================================================== */
 
 .glass-card,
@@ -171,16 +184,17 @@ html,
 
 .light-mode .glass-card,
 .light-mode .vision-card {
-  background: var(--glass-bg, #ffffff) !important;
-  border: 1px solid var(--glass-border, #dcd9cf) !important;
+  background: var(--glass-bg, #faf9f5) !important;
+  border: 1px solid var(--glass-border, #c8c2b3) !important;
   box-shadow:
-    0 1px 3px rgba(20, 20, 19, 0.04),
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.9) !important;
+    0 4px 16px rgba(24, 22, 18, 0.06),
+    0 1px 2px rgba(24, 22, 18, 0.04),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.95) !important;
 }
 
 .light-mode .glass-card:hover,
 .light-mode .vision-card:hover {
-  border-color: #c5c0b3 !important;
+  border-color: #b7b09f !important;
   transform: none !important;
 }
 
@@ -193,9 +207,109 @@ html,
 }
 
 .light-mode .leica-viewfinder {
-  background-color: #efede7 !important;
-  background-image: radial-gradient(rgba(20, 20, 19, 0.05) 1px, transparent 0);
+  background-color: #f3f1ea !important;
+  background-image: radial-gradient(rgba(24, 22, 18, 0.065) 1px, transparent 0);
   background-size: 24px 24px;
+  border-color: #c5bfb0 !important;
+}
+
+/* ===================================================
+   PINNED DUAL HEADER & SECONDARY INSTRUMENT SUBBAR
+   =================================================== */
+
+.leica-top-chrome {
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+.dark-mode .leica-top-chrome {
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.45);
+}
+
+.light-mode .leica-top-chrome {
+  box-shadow: 0 3px 12px rgba(24, 22, 18, 0.06);
+}
+
+header {
+  backdrop-filter: blur(16px) !important;
+  -webkit-backdrop-filter: blur(16px) !important;
+}
+
+.dark-mode header {
+  background-color: var(--header-bg, rgba(12, 12, 14, 0.95)) !important;
+  border-bottom: 1px solid var(--header-border, rgba(255, 255, 255, 0.08)) !important;
+  box-shadow: none !important;
+}
+
+.light-mode header {
+  background-color: var(--header-bg, rgba(247, 245, 239, 0.96)) !important;
+  border-bottom: 1px solid var(--header-border, #cfcabc) !important;
+  box-shadow: none !important;
+}
+
+.leica-subbar {
+  background-color: var(--leica-subbar-bg) !important;
+  border-bottom: 1px solid var(--leica-subbar-border) !important;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+header nav {
+  border-radius: 0.5rem !important;
+}
+
+header nav button {
+  border-radius: 0.375rem !important;
+}
+
+/* ===================================================
+   STICKY LEICA SHUTTER DOCK & RELEASE BUTTON
+   =================================================== */
+
+.dark-mode .leica-shutter-dock {
+  background: linear-gradient(to top, #131316 55%, rgba(19, 19, 22, 0.92) 82%, transparent 100%);
+}
+
+.light-mode .leica-shutter-dock {
+  background: linear-gradient(to top, #faf9f5 55%, rgba(250, 249, 245, 0.92) 82%, transparent 100%);
+}
+
+.leica-shutter-btn {
+  background-color: #19191e !important;
+  border: 1px solid rgba(200, 169, 126, 0.5) !important;
+  color: #fafafa !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35) !important;
+}
+
+.leica-shutter-btn:hover {
+  background-color: #222229 !important;
+  border-color: #c8a97e !important;
+}
+
+.light-mode .leica-shutter-btn {
+  background-color: #18181b !important;
+  border: 1px solid #8c6d43 !important;
+  color: #fafafa !important;
+  box-shadow: 0 6px 18px rgba(24, 22, 18, 0.18) !important;
+}
+
+.light-mode .leica-shutter-btn:hover {
+  background-color: #232328 !important;
+  border-color: #70532c !important;
+}
+
+.light-mode .leica-shutter-btn .leica-shutter-label {
+  color: #fafafa !important;
+}
+
+.light-mode .leica-shutter-btn .leica-shutter-meta {
+  color: #dbc39b !important;
+}
+
+.light-mode .leica-shutter-btn kbd {
+  background-color: rgba(255, 255, 255, 0.1) !important;
+  border-color: rgba(255, 255, 255, 0.18) !important;
+  color: #d4d4d8 !important;
 }
 
 /* ===================================================
@@ -230,16 +344,20 @@ html,
 }
 
 .light-mode .glass-input {
-  background: var(--input-bg, #faf9f5) !important;
-  border: 1px solid var(--input-border, #c8c4b8) !important;
-  color: var(--text-primary, #171614) !important;
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.03) !important;
+  background: var(--input-bg, #ffffff) !important;
+  border: 1px solid var(--input-border, #c5bfb0) !important;
+  color: var(--text-primary, #181715) !important;
+  box-shadow: inset 0 1px 2px rgba(24, 22, 18, 0.04) !important;
+}
+
+.light-mode .glass-input:hover {
+  border-color: #ada695 !important;
 }
 
 .light-mode .glass-input:focus {
   background: #ffffff !important;
-  border-color: var(--primary-600, #96774c) !important;
-  box-shadow: 0 0 0 2px rgba(var(--primary-500-rgb, 200, 169, 126), 0.22) !important;
+  border-color: var(--primary-700, #82643b) !important;
+  box-shadow: 0 0 0 2px rgba(var(--primary-500-rgb, 200, 169, 126), 0.24) !important;
   outline: none;
   transform: none !important;
 }
@@ -250,7 +368,7 @@ html,
 
 /* ===================================================
    BRUSHED CHAMPAGNE BRASS & TITANIUM BUTTONS
-   Harmonizes formerly garish emerald/rose/indigo neon CTAs
+   Harmonizes formerly garish emerald/rose/indigo/purple/cyan CTAs
    =================================================== */
 
 .bg-primary-600,
@@ -261,16 +379,31 @@ button.bg-indigo-600,
 button.bg-indigo-500,
 button.bg-rose-600,
 button.bg-rose-500,
-button[class*="from-primary-600"] {
+button[class*="from-primary-600"],
+button[class*="from-primary-500"] {
   background: linear-gradient(180deg, var(--primary-400, #d4b78e) 0%, var(--primary-600, #b39264) 100%) !important;
   color: #0b0b0c !important;
-  border: 1px solid rgba(255, 255, 255, 0.18) !important;
+  border: 1px solid rgba(255, 255, 255, 0.22) !important;
   border-radius: 0.5rem !important;
   font-weight: 600 !important;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.35),
-    0 1px 2px rgba(0, 0, 0, 0.4) !important;
+    0 1px 2px rgba(0, 0, 0, 0.28) !important;
   transition: filter 0.16s ease, transform 0.12s ease, opacity 0.16s ease !important;
+}
+
+.light-mode .bg-primary-600,
+.light-mode button.bg-primary-600,
+.light-mode .bg-primary-500,
+.light-mode button.bg-primary-500,
+.light-mode button.bg-indigo-600,
+.light-mode button.bg-indigo-500,
+.light-mode button[class*="from-primary-600"],
+.light-mode button[class*="from-primary-500"] {
+  border-color: rgba(120, 94, 59, 0.45) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 1px 3px rgba(24, 22, 18, 0.14) !important;
 }
 
 .bg-primary-600 *,
@@ -281,7 +414,8 @@ button.bg-indigo-600 *,
 button.bg-indigo-500 *,
 button.bg-rose-600 *,
 button.bg-rose-500 *,
-button[class*="from-primary-600"] * {
+button[class*="from-primary-600"] *,
+button[class*="from-primary-500"] * {
   color: #0b0b0c !important;
 }
 
@@ -293,25 +427,13 @@ button.bg-indigo-600:hover:not(:disabled),
 button.bg-indigo-500:hover:not(:disabled),
 button.bg-rose-600:hover:not(:disabled),
 button.bg-rose-500:hover:not(:disabled),
-button[class*="from-primary-600"]:hover:not(:disabled) {
-  filter: brightness(1.07);
+button[class*="from-primary-600"]:hover:not(:disabled),
+button[class*="from-primary-500"]:hover:not(:disabled) {
+  filter: brightness(1.06);
   transform: none !important;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.45),
-    0 2px 6px rgba(0, 0, 0, 0.45) !important;
 }
 
-.bg-primary-600:active:not(:disabled),
-button.bg-primary-600:active:not(:disabled),
-.bg-primary-500:active:not(:disabled),
-button.bg-primary-500:active:not(:disabled),
-button.bg-indigo-600:active:not(:disabled),
-button.bg-rose-600:active:not(:disabled) {
-  filter: brightness(0.96);
-  transform: scale(0.99) !important;
-}
-
-/* Secondary Titanium Surface Buttons */
+/* Secondary Titanium / Silver Chrome Surface Buttons */
 .vision-btn {
   border-radius: 0.5rem !important;
   background: #1a1a1e !important;
@@ -325,33 +447,16 @@ button.bg-rose-600:active:not(:disabled) {
   border-color: rgba(255, 255, 255, 0.18) !important;
 }
 
-/* ===================================================
-   PRECISION TOP HEADER & NAVIGATION
-   =================================================== */
-
-header {
-  backdrop-filter: blur(16px) !important;
-  -webkit-backdrop-filter: blur(16px) !important;
+.light-mode .vision-btn {
+  background: #f5f3ec !important;
+  border: 1px solid #c9c3b4 !important;
+  color: #181715 !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85) !important;
 }
 
-.dark-mode header {
-  background-color: var(--header-bg, rgba(12, 12, 14, 0.94)) !important;
-  border-bottom: 1px solid var(--header-border, rgba(255, 255, 255, 0.08)) !important;
-  box-shadow: none !important;
-}
-
-.light-mode header {
-  background-color: var(--header-bg, rgba(250, 249, 245, 0.94)) !important;
-  border-bottom: 1px solid var(--header-border, #dedbd2) !important;
-  box-shadow: none !important;
-}
-
-header nav {
-  border-radius: 0.5rem !important;
-}
-
-header nav button {
-  border-radius: 0.375rem !important;
+.light-mode .vision-btn:hover {
+  background: #ffffff !important;
+  border-color: #aca594 !important;
 }
 
 /* ===================================================
@@ -374,14 +479,14 @@ header nav button {
   box-shadow: none !important;
 }
 
-.light-mode [class*="border-dashed"] {
-  border-color: #c8c4b8 !important;
-  background-color: #f8f7f3 !important;
+.light-mode [class*="border-dashed"]:not(.leica-darkroom-keep *) {
+  border-color: #bfb9a8 !important;
+  background-color: #f2efe7 !important;
 }
 
-.light-mode [class*="border-dashed"]:hover {
-  border-color: var(--primary-600, #96774c) !important;
-  background-color: rgba(var(--primary-500-rgb, 200, 169, 126), 0.07) !important;
+.light-mode [class*="border-dashed"]:not(.leica-darkroom-keep *):hover {
+  border-color: var(--primary-700, #82643b) !important;
+  background-color: rgba(var(--primary-500-rgb, 200, 169, 126), 0.08) !important;
   box-shadow: none !important;
   transform: none !important;
 }
@@ -392,6 +497,8 @@ header nav button {
 
 .bg-black\/30,
 .bg-black\/40,
+.bg-black\/50,
+.bg-black\/60,
 [class*="bg-zinc-950"] {
   border-radius: 0.625rem !important;
 }
@@ -404,13 +511,17 @@ header nav button {
   box-shadow: none !important;
 }
 
-.light-mode .bg-black\/30,
-.light-mode .bg-black\/40,
-.light-mode [class*="bg-zinc-950"] {
-  background-color: #f4f3ee !important;
-  border: 1px solid #dedbd2 !important;
+.light-mode .bg-black\/20:not(.leica-darkroom-keep *),
+.light-mode .bg-black\/30:not(.leica-darkroom-keep *),
+.light-mode .bg-black\/40:not(.leica-darkroom-keep *),
+.light-mode .bg-black\/50:not(.leica-darkroom-keep *),
+.light-mode .bg-black\/60:not(.leica-darkroom-keep *),
+.light-mode [class*="bg-zinc-950"]:not(.leica-darkroom-keep *),
+.light-mode [class*="bg-zinc-900"]:not(.leica-darkroom-keep *) {
+  background-color: #efece3 !important;
+  border: 1px solid #cfc9ba !important;
   box-shadow: none !important;
-  color: #171614 !important;
+  color: #181715 !important;
 }
 
 /* ===================================================
@@ -441,20 +552,27 @@ header nav button {
   border-color: rgba(255, 255, 255, 0.1) !important;
 }
 
-.light-mode .bg-slate-900\/95,
-.light-mode .bg-slate-900\/80,
-.light-mode .bg-slate-900\/60,
-.light-mode .bg-slate-900,
-.light-mode .bg-slate-950\/20,
-.light-mode .bg-slate-950,
-.light-mode .vision-modal,
-.light-mode .vision-glass {
-  background-color: #ffffff !important;
-  border-color: #dcd9cf !important;
-  color: #171614 !important;
-  box-shadow: 0 16px 40px -8px rgba(0, 0, 0, 0.14) !important;
+.light-mode .bg-slate-900\/95:not(.leica-darkroom-keep *),
+.light-mode .bg-slate-900\/90:not(.leica-darkroom-keep *),
+.light-mode .bg-slate-900\/80:not(.leica-darkroom-keep *),
+.light-mode .bg-slate-900\/60:not(.leica-darkroom-keep *),
+.light-mode .bg-slate-900:not(.leica-darkroom-keep *),
+.light-mode .bg-slate-950\/95:not(.leica-darkroom-keep *),
+.light-mode .bg-slate-950\/90:not(.leica-darkroom-keep *),
+.light-mode .bg-slate-950\/70:not(.leica-darkroom-keep *),
+.light-mode .bg-slate-950\/60:not(.leica-darkroom-keep *),
+.light-mode .bg-slate-950\/20:not(.leica-darkroom-keep *),
+.light-mode .bg-slate-950:not(.leica-darkroom-keep *),
+.light-mode .bg-slate-800:not(.leica-darkroom-keep *),
+.light-mode .vision-modal:not(.leica-darkroom-keep *),
+.light-mode .vision-glass:not(.leica-darkroom-keep *) {
+  background-color: #faf9f5 !important;
+  border-color: #cbc5b6 !important;
+  color: #181715 !important;
 }
 
+.dark-mode .bg-black\/70,
+.dark-mode .bg-black\/75,
 .dark-mode .bg-black\/80,
 .dark-mode .bg-black\/85,
 .dark-mode .bg-black\/90 {
@@ -463,79 +581,222 @@ header nav button {
   -webkit-backdrop-filter: blur(8px) !important;
 }
 
-.light-mode .bg-black\/80,
-.light-mode .bg-black\/85,
-.light-mode .bg-black\/90 {
-  background-color: rgba(20, 20, 19, 0.45) !important;
+.light-mode .bg-black\/70:not(.leica-darkroom-keep *),
+.light-mode .bg-black\/75:not(.leica-darkroom-keep *),
+.light-mode .bg-black\/80:not(.leica-darkroom-keep *),
+.light-mode .bg-black\/85:not(.leica-darkroom-keep *),
+.light-mode .bg-black\/90:not(.leica-darkroom-keep *) {
+  background-color: rgba(24, 22, 18, 0.44) !important;
   backdrop-filter: blur(8px) !important;
   -webkit-backdrop-filter: blur(8px) !important;
 }
 
 /* ===================================================
-   LIGHT MODE CONTRAST & EDITORIAL GALLERY TONES
+   LIGHT MODE: LEICA SILVER CHROME & ARCHIVAL STONE
+   Remaps hardcoded dark hex instrument bays & controls cleanly
+   while protecting .leica-darkroom-keep & .leica-shutter-btn
    =================================================== */
 
-.light-mode .text-white {
-  color: var(--text-primary, #171614) !important;
-}
-.light-mode .text-white\/90,
-.light-mode .text-zinc-200 {
-  color: #262522 !important;
-}
-.light-mode .text-white\/80,
-.light-mode .text-zinc-300 {
-  color: #3f3d38 !important;
-}
-.light-mode .text-white\/70,
-.light-mode .text-white\/60,
-.light-mode .text-zinc-400 {
-  color: #57544d !important;
-}
-.light-mode .text-white\/50,
-.light-mode .text-white\/40,
-.light-mode .text-white\/30,
-.light-mode .text-zinc-500 {
-  color: #736f66 !important;
+/* 1. Deep Recessed Instrument Bays & Textareas (#0B..#10) -> Crisp White Inputs or Recessed Stone */
+.light-mode input[class*="bg-[#0"]:not(.leica-darkroom-keep *),
+.light-mode textarea[class*="bg-[#0"]:not(.leica-darkroom-keep *),
+.light-mode select[class*="bg-[#0"]:not(.leica-darkroom-keep *),
+.light-mode input[class*="bg-[#1"]:not(.leica-darkroom-keep *),
+.light-mode textarea[class*="bg-[#1"]:not(.leica-darkroom-keep *),
+.light-mode select[class*="bg-[#1"]:not(.leica-darkroom-keep *) {
+  background-color: #ffffff !important;
+  border-color: #c5bfb0 !important;
+  color: #181715 !important;
 }
 
-.light-mode .text-primary-300,
-.light-mode .text-primary-400,
-.light-mode .text-primary-500 {
-  color: var(--primary-700, #82643b) !important;
+/* 2A. Outer Recessed Trays & Tracks (#0C..#12) -> Deep Warm Silver-Stone (#E7E3D8) */
+.light-mode div[class*="bg-[#0"]:not(.leica-darkroom-keep):not(.leica-darkroom-keep *),
+.light-mode nav[class*="bg-[#0"]:not(.leica-darkroom-keep *),
+.light-mode .bg-\[\#101013\]:not(.leica-darkroom-keep *),
+.light-mode .bg-\[\#111114\]:not(.leica-darkroom-keep *),
+.light-mode .bg-\[\#121215\]:not(.leica-darkroom-keep *) {
+  background-color: #e7e3d8 !important;
+  border-color: #c8c2b2 !important;
+  color: #181715 !important;
+  box-shadow: none !important;
 }
 
-.light-mode .bg-white\/5,
-.light-mode .bg-white\/\[0\.03\],
-.light-mode .bg-white\/\[0\.04\] {
-  background-color: #f2f0ea !important;
-  border-color: #dedbd2 !important;
+/* 2B. Mid-Tier Instrument Sub-Cards & Nav Tracks (#13..#15) -> Soft Archival Cream (#F3F0E8) */
+.light-mode nav[class*="bg-[#1"]:not(.leica-darkroom-keep *),
+.light-mode .bg-\[\#131316\]:not(.leica-darkroom-keep *),
+.light-mode .bg-\[\#141417\]:not(.leica-darkroom-keep *),
+.light-mode .bg-\[\#141418\]:not(.leica-darkroom-keep *),
+.light-mode .bg-\[\#151518\]:not(.leica-darkroom-keep *),
+.light-mode .bg-\[\#151519\]:not(.leica-darkroom-keep *) {
+  background-color: #f3f0e8 !important;
+  border-color: #cec8b9 !important;
+  color: #181715 !important;
+  box-shadow: none !important;
 }
 
-.light-mode .bg-white\/10 {
-  background-color: #eae7df !important;
-  border-color: #d4d0c5 !important;
-  color: #3f3d38 !important;
+/* Omnibar & Modal Shell overrides in Light Mode for clean elevation */
+.light-mode .max-w-2xl.bg-\[\#121215\],
+.light-mode .max-w-6xl[class*="bg-[#1"],
+.light-mode .max-w-3xl[class*="bg-slate-900"] {
+  background-color: #faf9f5 !important;
+  border-color: #c5bfb0 !important;
+  box-shadow: 0 24px 60px rgba(24, 22, 18, 0.22) !important;
 }
 
-.light-mode .border-white\/5,
-.light-mode .border-white\/10,
-.light-mode .border-white\/15,
-.light-mode .border-white\/20,
-.light-mode .border-white\/\[0\.08\] {
-  border-color: #dedbd2 !important;
+/* 3. Elevated Instrument Buttons, Chips, Pills & Cards (#16..#26) -> Crisp Ivory/White (#F8F7F2 / #FFFFFF) */
+.light-mode .bg-\[\#16161A\]:not(.leica-darkroom-keep *):not(.leica-shutter-btn),
+.light-mode .bg-\[\#16161B\]:not(.leica-darkroom-keep *):not(.leica-shutter-btn),
+.light-mode .bg-\[\#17171A\]:not(.leica-darkroom-keep *):not(.leica-shutter-btn),
+.light-mode .bg-\[\#17171B\]:not(.leica-darkroom-keep *):not(.leica-shutter-btn),
+.light-mode .bg-\[\#18181C\]:not(.leica-darkroom-keep *):not(.leica-shutter-btn),
+.light-mode .bg-\[\#1A1A1E\]:not(.leica-darkroom-keep *):not(.leica-shutter-btn),
+.light-mode .bg-\[\#1A1A1F\]:not(.leica-darkroom-keep *):not(.leica-shutter-btn),
+.light-mode .bg-\[\#1B1B20\]:not(.leica-darkroom-keep *):not(.leica-shutter-btn),
+.light-mode .bg-\[\#1B1B21\]:not(.leica-darkroom-keep *):not(.leica-shutter-btn),
+.light-mode .bg-\[\#1C1C22\]:not(.leica-darkroom-keep *):not(.leica-shutter-btn) {
+  background-color: #ffffff !important;
+  border-color: #c5bfb0 !important;
+  color: #24221e !important;
+}
+
+.light-mode button.bg-\[\#16161A\]:not(.leica-darkroom-keep *):hover,
+.light-mode button.bg-\[\#17171B\]:not(.leica-darkroom-keep *):hover,
+.light-mode button.bg-\[\#18181C\]:not(.leica-darkroom-keep *):hover,
+.light-mode button.bg-\[\#1A1A1F\]:not(.leica-darkroom-keep *):hover,
+.light-mode button.bg-\[\#1B1B20\]:not(.leica-darkroom-keep *):hover,
+.light-mode button.bg-\[\#1B1B21\]:not(.leica-darkroom-keep *):hover,
+.light-mode button.bg-\[\#1C1C22\]:not(.leica-darkroom-keep *):not(.leica-shutter-btn):hover,
+.light-mode button.bg-\[\#151518\]:not(.leica-darkroom-keep *):hover {
+  background-color: #ffffff !important;
+  border-color: #9e8156 !important;
+  color: #141311 !important;
+}
+
+/* 4. Active Segment Tabs (#1F1F24, #202025, #202026, #222228) -> Pure White Elevated Keycap */
+.light-mode .bg-\[\#1F1F24\]:not(.leica-darkroom-keep *),
+.light-mode .bg-\[\#202025\]:not(.leica-darkroom-keep *),
+.light-mode .bg-\[\#202026\]:not(.leica-darkroom-keep *),
+.light-mode .bg-\[\#222228\]:not(.leica-darkroom-keep *) {
+  background-color: #ffffff !important;
+  border-color: rgba(138, 102, 54, 0.5) !important;
+  color: #6b4e27 !important;
+  box-shadow: 0 1px 2px rgba(24, 22, 18, 0.08) !important;
+}
+
+/* 5. Light Mode Typography & Contrast Calibration (WCAG AA >= 4.5:1) */
+.light-mode .text-white:not(.leica-darkroom-keep *):not(.leica-shutter-btn *) {
+  color: var(--text-primary, #181715) !important;
+}
+.light-mode .text-white\/90:not(.leica-darkroom-keep *),
+.light-mode .text-zinc-100:not(.leica-darkroom-keep *):not(.leica-shutter-btn),
+.light-mode .text-zinc-200:not(.leica-darkroom-keep *) {
+  color: #24221e !important;
+}
+.light-mode .text-white\/80:not(.leica-darkroom-keep *),
+.light-mode .text-zinc-300:not(.leica-darkroom-keep *) {
+  color: #38352f !important;
+}
+.light-mode .text-white\/70:not(.leica-darkroom-keep *),
+.light-mode .text-white\/60:not(.leica-darkroom-keep *),
+.light-mode .text-zinc-400:not(.leica-darkroom-keep *) {
+  color: #4f4b43 !important;
+}
+.light-mode .text-white\/50:not(.leica-darkroom-keep *),
+.light-mode .text-white\/40:not(.leica-darkroom-keep *),
+.light-mode .text-white\/30:not(.leica-darkroom-keep *),
+.light-mode .text-zinc-500:not(.leica-darkroom-keep *),
+.light-mode .text-zinc-600:not(.leica-darkroom-keep *) {
+  color: #6b665c !important;
+}
+
+.light-mode .placeholder-zinc-500::placeholder,
+.light-mode .placeholder-zinc-600::placeholder {
+  color: #857f73 !important;
+}
+
+/* Deep Engraved Bronze Accent Text in Light Mode (high contrast on ivory/stone) */
+.light-mode .text-primary-200:not(.leica-darkroom-keep *),
+.light-mode .text-primary-300:not(.leica-darkroom-keep *):not(.leica-shutter-btn *),
+.light-mode .text-primary-400:not(.leica-darkroom-keep *),
+.light-mode .text-primary-500:not(.leica-darkroom-keep *) {
+  color: var(--primary-800, #73552d) !important;
+}
+
+.light-mode .bg-primary-500\/10:not(.leica-darkroom-keep *),
+.light-mode .bg-primary-500\/12:not(.leica-darkroom-keep *),
+.light-mode .bg-primary-500\/15:not(.leica-darkroom-keep *),
+.light-mode .bg-primary-500\/20:not(.leica-darkroom-keep *) {
+  background-color: rgba(180, 142, 90, 0.16) !important;
+  border-color: rgba(138, 102, 54, 0.42) !important;
+}
+
+.light-mode .bg-white\/5:not(.leica-darkroom-keep *),
+.light-mode .bg-white\/\[0\.01\]:not(.leica-darkroom-keep *),
+.light-mode .bg-white\/\[0\.02\]:not(.leica-darkroom-keep *),
+.light-mode .bg-white\/\[0\.03\]:not(.leica-darkroom-keep *),
+.light-mode .bg-white\/\[0\.04\]:not(.leica-darkroom-keep *),
+.light-mode .bg-white\/\[0\.06\]:not(.leica-darkroom-keep *) {
+  background-color: #f1eee6 !important;
+  border-color: #cfc9ba !important;
+}
+
+.light-mode .bg-white\/10:not(.leica-darkroom-keep *),
+.light-mode .bg-white\/15:not(.leica-darkroom-keep *),
+.light-mode .bg-white\/20:not(.leica-darkroom-keep *) {
+  background-color: #e6e2d8 !important;
+  border-color: #c5bfb0 !important;
+  color: #24221e !important;
+}
+
+.light-mode .border-white\/5:not(.leica-darkroom-keep *),
+.light-mode .border-white\/10:not(.leica-darkroom-keep *),
+.light-mode .border-white\/15:not(.leica-darkroom-keep *),
+.light-mode .border-white\/20:not(.leica-darkroom-keep *),
+.light-mode .border-white\/25:not(.leica-darkroom-keep *),
+.light-mode .border-white\/\[0\.05\]:not(.leica-darkroom-keep *),
+.light-mode .border-white\/\[0\.06\]:not(.leica-darkroom-keep *),
+.light-mode .border-white\/\[0\.07\]:not(.leica-darkroom-keep *),
+.light-mode .border-white\/\[0\.08\]:not(.leica-darkroom-keep *),
+.light-mode .border-white\/\[0\.1\]:not(.leica-darkroom-keep *) {
+  border-color: #cfc9ba !important;
 }
 
 .light-mode select option {
   background-color: #ffffff !important;
-  color: #171614 !important;
+  color: #181715 !important;
+}
+
+/* Semantic Status Text Readability in Light Mode */
+.light-mode .text-emerald-200:not(.leica-darkroom-keep *),
+.light-mode .text-emerald-300:not(.leica-darkroom-keep *),
+.light-mode .text-emerald-400:not(.leica-darkroom-keep *) {
+  color: #0f6b4a !important;
+}
+
+.light-mode .text-amber-200:not(.leica-darkroom-keep *),
+.light-mode .text-amber-300:not(.leica-darkroom-keep *),
+.light-mode .text-amber-400:not(.leica-darkroom-keep *) {
+  color: #8a560c !important;
+}
+
+.light-mode .text-red-300:not(.leica-darkroom-keep *),
+.light-mode .text-red-400:not(.leica-darkroom-keep *),
+.light-mode .text-rose-200\/90:not(.leica-darkroom-keep *),
+.light-mode .text-rose-300:not(.leica-darkroom-keep *),
+.light-mode .text-rose-400:not(.leica-darkroom-keep *) {
+  color: #b4232c !important;
 }
 
 /* Keep White Text on Semantic Destructive / Info Solid Buttons */
 .light-mode button.bg-blue-600,
+.light-mode button.bg-red-500,
 .light-mode button.bg-red-600,
+.light-mode button.bg-emerald-500,
 .light-mode button.bg-emerald-600,
 .light-mode button.bg-blue-600 *,
+.light-mode button.bg-red-500 *,
 .light-mode button.bg-red-600 *,
+.light-mode button.bg-emerald-500 *,
 .light-mode button.bg-emerald-600 * {
   color: #ffffff !important;
 }

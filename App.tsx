@@ -311,20 +311,20 @@ const THEMES: Record<string, { label: string; colors: Record<number, string>; li
       500: '#c8a97e', 600: '#b39264', 700: '#96774c', 800: '#785e3b', 900: '#5d482e', 950: '#332616'
     },
     light: {
-      bg1: '#f6f5f1',
-      bg2: '#eceae3',
-      card: '#ffffff',
-      cardBorder: '#dcd9cf',
-      panel: '#f2f0ea',
-      panelBorder: '#dedbd2',
-      header: 'rgba(250, 249, 245, 0.94)',
-      headerBorder: '#dedbd2',
-      input: '#faf9f5',
-      inputBorder: '#c8c4b8',
-      textPrimary: '#171614',
-      textSecondary: '#3f3d38',
-      textMuted: '#736f66',
-      navPillBg: '#ebe9e1',
+      bg1: '#e8e4da',
+      bg2: '#dcd7ca',
+      card: '#faf9f5',
+      cardBorder: '#c8c2b3',
+      panel: '#ece8df',
+      panelBorder: '#ccc6b7',
+      header: 'rgba(247, 245, 239, 0.96)',
+      headerBorder: '#cfcabc',
+      input: '#ffffff',
+      inputBorder: '#c5bfb0',
+      textPrimary: '#181715',
+      textSecondary: '#38352f',
+      textMuted: '#6b665c',
+      navPillBg: '#e6e2d7',
       navPillActive: '#ffffff'
     }
   },
@@ -335,20 +335,20 @@ const THEMES: Record<string, { label: string; colors: Record<number, string>; li
       500: '#b0b0b8', 600: '#8e8e98', 700: '#6e6e77', 800: '#52525b', 900: '#3f3f46', 950: '#18181b'
     },
     light: {
-      bg1: '#f5f5f4',
-      bg2: '#ebebea',
-      card: '#ffffff',
-      cardBorder: '#dcdcdc',
-      panel: '#f2f2f2',
-      panelBorder: '#e2e2e2',
-      header: 'rgba(250, 250, 250, 0.94)',
-      headerBorder: '#e0e0e0',
-      input: '#fafafa',
-      inputBorder: '#cccccc',
+      bg1: '#e6e6e3',
+      bg2: '#dadad6',
+      card: '#fbfbfa',
+      cardBorder: '#c7c7c2',
+      panel: '#ecece9',
+      panelBorder: '#cdcdc8',
+      header: 'rgba(247, 247, 245, 0.96)',
+      headerBorder: '#cfcfca',
+      input: '#ffffff',
+      inputBorder: '#c4c4be',
       textPrimary: '#141415',
-      textSecondary: '#3f3f46',
-      textMuted: '#71717a',
-      navPillBg: '#eaeaea',
+      textSecondary: '#3a3a40',
+      textMuted: '#686870',
+      navPillBg: '#e4e4e0',
       navPillActive: '#ffffff'
     }
   },
@@ -455,21 +455,21 @@ const THEMES: Record<string, { label: string; colors: Record<number, string>; li
       500: '#64748b', 600: '#475569', 700: '#334155', 800: '#1e293b', 900: '#0f172a', 950: '#020617'
     },
     light: {
-      bg1: '#f5f4f1',
-      bg2: '#eae6e0',
-      card: 'rgba(250, 249, 246, 0.82)',
-      cardBorder: 'rgba(222, 216, 208, 0.75)',
-      panel: 'rgba(236, 232, 226, 0.68)',
-      panelBorder: 'rgba(222, 217, 210, 0.7)',
-      header: 'rgba(245, 244, 241, 0.82)',
-      headerBorder: 'rgba(221, 216, 208, 0.75)',
-      input: 'rgba(255, 255, 255, 0.75)',
-      inputBorder: 'rgba(212, 206, 197, 0.8)',
-      textPrimary: '#1e2023',
-      textSecondary: '#43464d',
-      textMuted: '#6c717a',
-      navPillBg: 'rgba(225, 221, 213, 0.72)',
-      navPillActive: 'rgba(255, 255, 255, 0.95)'
+      bg1: '#e6e5e1',
+      bg2: '#dad8d2',
+      card: '#faf9f7',
+      cardBorder: '#c8c5bc',
+      panel: '#eceae4',
+      panelBorder: '#cdcac1',
+      header: 'rgba(246, 245, 242, 0.96)',
+      headerBorder: '#cfccc3',
+      input: '#ffffff',
+      inputBorder: '#c3c0b6',
+      textPrimary: '#18191b',
+      textSecondary: '#3c3e44',
+      textMuted: '#666a73',
+      navPillBg: '#e4e1da',
+      navPillActive: '#ffffff'
     }
   }
 };
@@ -945,20 +945,14 @@ const PresetSelector: React.FC<{
                             <div className="space-y-1">
                                 {personalPresets.map((preset) => {
                                     const isSelected = value === preset.id || value === preset.name;
-                                    const catColor = preset.category === 'Character' 
-                                        ? 'bg-blue-500/20 text-blue-400 border-blue-500/30' 
-                                        : preset.category === 'Art Style' 
-                                        ? 'bg-purple-500/20 text-purple-400 border-purple-500/30' 
-                                        : preset.category === 'Scene'
-                                        ? 'bg-amber-500/20 text-amber-400 border-amber-500/30'
-                                        : 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30';
+                                    const catColor = 'bg-white/5 text-zinc-300 border-white/10';
 
                                     return (
                                         <button 
                                             key={preset.id} 
                                             type="button"
                                             onClick={() => { onChange(preset.id); setIsOpen(false); }} 
-                                            className={`w-full text-left px-3 py-2 rounded-xl transition-all flex items-center justify-between gap-2 ${isSelected ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30' : 'hover:bg-white/5 text-white/80'}`}
+                                            className={`w-full text-left px-3 py-2 rounded-xl transition-all flex items-center justify-between gap-2 ${isSelected ? 'bg-primary-500/15 text-primary-300 border border-primary-500/35' : 'hover:bg-white/5 text-white/80'}`}
                                         >
                                             <div className="min-w-0">
                                                 <div className="text-[11px] font-bold truncate">{preset.name}</div>
@@ -1160,18 +1154,19 @@ const FaceReferenceInput: React.FC<{
                             type="button"
                             onClick={(e) => { e.stopPropagation(); onScanBiometrics(); }}
                             disabled={isScanningBiometrics}
-                            className="px-2 py-0.5 rounded-lg bg-purple-500/20 hover:bg-purple-500/30 border border-purple-500/30 text-purple-200 font-bold transition flex items-center gap-1.5 text-[9px] flex-shrink-0 disabled:opacity-50"
+                            className="px-2 py-0.5 rounded-lg bg-primary-500/15 hover:bg-primary-500/25 border border-primary-500/35 text-primary-300 font-semibold transition flex items-center gap-1.5 text-[9px] flex-shrink-0 disabled:opacity-50"
                             title="Chạy Google Vision để phân tích đặc điểm khuôn mặt, cấu trúc xương và màu mắt cho model này"
                         >
                             {isScanningBiometrics ? (
                                 <>
-                                    <div className="w-2.5 h-2.5 rounded-full border border-purple-300 border-t-transparent animate-spin" />
+                                    <div className="w-2.5 h-2.5 rounded-full border border-primary-300 border-t-transparent animate-spin" />
                                     <span>Đang quét...</span>
                                 </>
                             ) : (
                                 <>
-                                    <svg className="w-2.5 h-2.5 text-purple-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5}>
-                                        <path strokeLinecap="round" strokeLinejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                                    <svg className="w-2.5 h-2.5 text-primary-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2}>
+                                        <circle cx="12" cy="12" r="9" />
+                                        <circle cx="12" cy="12" r="3" />
                                     </svg>
                                     <span>{biometricProfile ? 'Quét Lại' : 'Quét Vision'}</span>
                                 </>
@@ -1219,7 +1214,7 @@ const DualCharacterControls: React.FC<{
             <div className="flex items-center justify-between">
                 <div className="flex items-center gap-1.5">
                     <span className="text-[10px] font-bold text-white/50 uppercase tracking-wider">Cấu Hình Ghép Đôi</span>
-                    <span className="px-1.5 py-0.2 rounded bg-purple-500/20 text-purple-300 text-[8px] font-bold border border-purple-500/30">Google Vision</span>
+                    <span className="px-1.5 py-0.2 rounded bg-primary-500/15 text-primary-300 text-[8px] font-mono border border-primary-500/30">Google Vision</span>
                 </div>
                 <button
                     type="button"
@@ -1246,7 +1241,7 @@ const DualCharacterControls: React.FC<{
                         title={item.desc}
                         className={`py-1.5 px-1 rounded-xl text-[9.5px] font-bold text-center transition-all border ${
                             pairing === item.id
-                                ? 'bg-purple-600/30 border-purple-500/60 text-purple-200 shadow-sm ring-1 ring-purple-500/30'
+                                ? 'bg-primary-500/20 border-primary-400/60 text-primary-300 shadow-sm'
                                 : 'bg-white/5 border-white/5 text-white/50 hover:bg-white/10 hover:text-white/80'
                         }`}
                     >
@@ -1261,7 +1256,7 @@ const DualCharacterControls: React.FC<{
                         type="checkbox"
                         checked={antiBleedLock}
                         onChange={(e) => onToggleAntiBleed(e.target.checked)}
-                        className="w-3.5 h-3.5 rounded bg-white/10 border-white/20 text-purple-500 focus:ring-purple-500/40"
+                        className="w-3.5 h-3.5 rounded bg-white/10 border-white/20 text-primary-500 focus:ring-primary-500/40 accent-primary-500"
                     />
                     <svg className="w-3.5 h-3.5 text-purple-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
                         <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
@@ -1427,11 +1422,9 @@ const MasonryImage: React.FC<{
 
                 <div className="flex items-center justify-between gap-1 text-white/40">
                     <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className={`px-1.5 py-0.5 rounded font-black tracking-wider uppercase text-[8px] border ${
-                            item?.type === 'POSE' ? 'bg-indigo-500/20 text-indigo-300 border-indigo-500/30' :
-                            item?.type === 'COMPOSE' ? 'bg-purple-500/20 text-purple-300 border-purple-500/30' :
-                            item?.type === 'UPSCALE' ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/30' :
-                            'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
+                        <span className={`px-1.5 py-0.5 rounded font-mono font-semibold tracking-wider uppercase text-[8px] border ${
+                            item?.type === 'UPSCALE' ? 'bg-primary-500/15 text-primary-300 border-primary-500/30' :
+                            'bg-white/[0.05] text-zinc-300 border-white/10'
                         }`}>
                             {item?.type === 'POSE' ? 'POSE' : item?.type === 'COMPOSE' ? 'COMPOSE' : item?.type === 'UPSCALE' ? 'UPSCALE' : 'IMAGE'}
                         </span>
@@ -1536,11 +1529,9 @@ const GalleryListItem: React.FC<{
                 {/* Tiêu đề & Thông tin bổ trợ */}
                 <div className="flex-1 min-w-0 space-y-1.5 cursor-pointer" onClick={onClick}>
                     <div className="flex items-center gap-2">
-                        <span className={`px-2 py-0.5 rounded-md font-black tracking-wider uppercase text-[9px] flex-none border ${
-                            item.type === 'POSE' ? 'bg-indigo-500/20 text-indigo-300 border-indigo-500/30' :
-                            item.type === 'COMPOSE' ? 'bg-purple-500/20 text-purple-300 border-purple-500/30' :
-                            item.type === 'UPSCALE' ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/30' :
-                            'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
+                        <span className={`px-2 py-0.5 rounded-md font-mono font-semibold tracking-wider uppercase text-[9px] flex-none border ${
+                            item.type === 'UPSCALE' ? 'bg-primary-500/15 text-primary-300 border-primary-500/30' :
+                            'bg-white/[0.05] text-zinc-300 border-white/10'
                         }`}>
                             {item.type === 'POSE' ? 'Pose' : item.type === 'COMPOSE' ? 'Compose' : item.type === 'UPSCALE' ? 'Upscale' : 'Generate'}
                         </span>
@@ -6447,7 +6438,9 @@ const App: React.FC = () => {
       />
 
       {/* Leica M11 Machined Titanium & Brass Studio Header */}
-      <header className="flex-none z-40 w-full sticky top-0">
+      {/* Pinned Dual Leica Chrome: Primary Header + Secondary Mini Menu Bar */}
+      <div className="leica-top-chrome sticky top-0 z-40 flex-none w-full">
+      <header className="flex-none w-full">
         <div className="max-w-[1720px] mx-auto flex items-center justify-between gap-3 h-13 py-2 px-4 lg:px-6">
           {/* Left: Leica Red Dot & Engraved Studio Mark */}
           <div className="flex items-center gap-2.5 cursor-pointer select-none" onClick={() => setActiveTab(AppMode.JSON_TO_IMG)}>
@@ -6667,7 +6660,7 @@ const App: React.FC = () => {
 
 
       {/* Precision Secondary Instrument Bar: Sub-Mode Selector + Telemetry */}
-      <div className="flex-none w-full border-b border-white/[0.06] bg-[#0D0D0F]/90 px-4 lg:px-6 py-1.5 z-30">
+      <div className="leica-subbar flex-none w-full px-4 lg:px-6 py-1.5">
         <div className="max-w-[1720px] mx-auto flex flex-wrap items-center justify-between gap-3">
           {/* Sub Navigation Strip for Complex Imagen */}
           {isComplexImagenGroup && (
@@ -6755,6 +6748,7 @@ const App: React.FC = () => {
             <RealtimeRateLimitBar />
           </div>
         </div>
+      </div>
       </div>
 
       {/* Visual Synaptic Cooling Countdown & Queue Alerts */}
@@ -6870,7 +6864,7 @@ const App: React.FC = () => {
                     </div>
 
                     {/* Right Column: Sticky Extracted Structure */}
-                    <div className="lg:col-span-7 lg:sticky lg:top-24 glass-card p-6 lg:p-7 border border-white/10 shadow-2xl flex flex-col space-y-4 min-h-[460px]">
+                    <div className="lg:col-span-7 lg:sticky lg:top-28 glass-card p-6 lg:p-7 border border-white/10 shadow-2xl flex flex-col space-y-4 min-h-[460px]">
                         <div className="flex justify-between items-center pb-2.5 border-b border-white/[0.06]">
                             <div className="flex items-center gap-2">
                               <span className="w-1.5 h-1.5 rounded-full bg-primary-400 inline-block"></span>
@@ -7391,7 +7385,7 @@ const App: React.FC = () => {
                             </div>
 
                             {/* Sticky Leica Red Shutter Dock (Always in reach + Non-blocking Queue UX) */}
-                            <div className="sticky bottom-2 z-20 pt-2 -mx-2 px-2 pb-1 bg-gradient-to-t from-[#131316] via-[#131316]/95 to-transparent">
+                            <div className="leica-shutter-dock sticky bottom-2 z-20 pt-2 -mx-2 px-2 pb-1 rounded-b-xl">
                                 <button 
                                     onClick={() => {
                                         if (selectedModel === 'gemini-3-pro-image' || selectedModel === 'gemini-3.1-flash-image') {
@@ -7403,27 +7397,27 @@ const App: React.FC = () => {
                                             handleGenerateImage();
                                         }
                                     }} 
-                                    className="w-full bg-[#1C1C22] hover:bg-[#24242C] border border-primary-500/45 hover:border-primary-400 text-zinc-100 font-semibold py-3.5 px-6 rounded-xl shadow-[0_10px_28px_rgba(0,0,0,0.65)] active:scale-[0.99] transition-all text-xs flex items-center justify-between gap-3 group"
+                                    className="leica-shutter-btn w-full font-semibold py-3.5 px-6 rounded-xl active:scale-[0.99] transition-all text-xs flex items-center justify-between gap-3 group"
                                     title="Phím tắt nhanh: Ctrl + Enter"
                                 >
                                     <div className="flex items-center gap-2.5">
-                                        <span className={`w-3 h-3 rounded-full bg-[#D9232E] ring-2 ring-white/20 flex-none ${isGenerating ? 'animate-pulse' : 'group-hover:scale-110 transition-transform'}`} />
-                                        <span className="tracking-wider uppercase font-bold text-white">
+                                        <span className={`w-3 h-3 rounded-full bg-[#D9232E] ring-2 ring-white/25 flex-none ${isGenerating ? 'animate-pulse' : 'group-hover:scale-110 transition-transform'}`} />
+                                        <span className="leica-shutter-label tracking-wider uppercase font-bold">
                                             {isGenerating
                                                 ? '+ Chụp Nối Hàng Đợi (Queue Next)'
                                                 : t('generator.generateBtn', 'Bấm Chụp Phơi Sáng')}
                                         </span>
                                     </div>
-                                    <div className="flex items-center gap-2 text-[10px] font-mono text-primary-300">
+                                    <div className="leica-shutter-meta flex items-center gap-2 text-[10px] font-mono">
                                         <span>{aspectRatio} · {variantCount}x</span>
-                                        <kbd className="hidden sm:inline px-1.5 py-0.5 rounded bg-black/50 border border-white/10 text-zinc-400">Ctrl+↵</kbd>
+                                        <kbd className="hidden sm:inline px-1.5 py-0.5 rounded bg-black/50 border border-white/15 text-zinc-300">Ctrl+↵</kbd>
                                     </div>
                                 </button>
                             </div>
                         </div>
 
                         {/* Right Column: Sticky Optical Darkroom Viewfinder Area */}
-                        <div className="lg:col-span-7 lg:sticky lg:top-20 glass-card leica-viewfinder p-6 lg:p-8 flex flex-col items-center justify-center relative min-h-[500px] lg:min-h-[640px] border border-white/[0.08]">
+                        <div className="lg:col-span-7 lg:sticky lg:top-28 glass-card leica-viewfinder p-6 lg:p-8 flex flex-col items-center justify-center relative min-h-[500px] lg:min-h-[640px] border border-white/[0.08]">
                             {/* Leica Rangefinder Corner Framelines */}
                             <div className="pointer-events-none absolute top-4 left-4 w-3.5 h-3.5 border-t border-l border-primary-400/35" />
                             <div className="pointer-events-none absolute top-4 right-4 w-3.5 h-3.5 border-t border-r border-primary-400/35" />
@@ -7494,23 +7488,31 @@ const App: React.FC = () => {
                                                     />
                                                 </div>
 
-                                                {/* 1-Tap Next-Step Continuity Action Bar (Zero hunting for tiny icons) */}
+                                                {/* 1-Tap Next-Step Continuity Action Bar (Monochrome Leica Line Icons) */}
                                                 <div className="flex flex-wrap items-center justify-between gap-1 px-2 py-1.5 rounded-lg bg-[#141418] border border-white/[0.07] text-[11px]">
                                                     <div className="flex items-center gap-1 flex-wrap">
                                                         <button
                                                             type="button"
                                                             onClick={() => handleOpenStudio(src)}
-                                                            className="px-2.5 py-1 rounded bg-primary-500/15 hover:bg-primary-500/25 border border-primary-500/35 text-primary-300 font-medium transition-colors"
+                                                            className="px-2.5 py-1 rounded bg-primary-500/15 hover:bg-primary-500/25 border border-primary-500/35 text-primary-300 font-medium transition-colors flex items-center gap-1.5"
                                                             title="Mở ngay trong Phòng Tối Photo Studio"
                                                         >
-                                                            🎨 Sửa Studio
+                                                            <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+                                                                <circle cx="12" cy="12" r="9" />
+                                                                <circle cx="12" cy="12" r="3" />
+                                                            </svg>
+                                                            <span>Sửa Studio</span>
                                                         </button>
                                                         <button
                                                             type="button"
                                                             onClick={() => handleUseAsPoseBase(src)}
-                                                            className="px-2 py-1 rounded bg-[#1C1C22] hover:bg-[#25252D] border border-white/[0.07] text-zinc-300 hover:text-white transition-colors"
+                                                            className="px-2 py-1 rounded bg-[#1C1C22] hover:bg-[#25252D] border border-white/[0.07] text-zinc-300 hover:text-white transition-colors flex items-center gap-1"
                                                         >
-                                                            🧍 Đổi Dáng
+                                                            <svg className="w-3 h-3 opacity-75" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+                                                                <circle cx="12" cy="5" r="2" />
+                                                                <path strokeLinecap="round" strokeLinejoin="round" d="M12 7v7m0 0l-3 5m3-5l3 5M8 10h8" />
+                                                            </svg>
+                                                            <span>Đổi Dáng</span>
                                                         </button>
                                                         <button
                                                             type="button"
@@ -7519,9 +7521,12 @@ const App: React.FC = () => {
                                                                 setActiveTab(AppMode.UPSCALE_IMAGE);
                                                                 window.scrollTo({ top: 0, behavior: 'smooth' });
                                                             }}
-                                                            className="px-2 py-1 rounded bg-[#1C1C22] hover:bg-[#25252D] border border-white/[0.07] text-zinc-300 hover:text-white transition-colors"
+                                                            className="px-2 py-1 rounded bg-[#1C1C22] hover:bg-[#25252D] border border-white/[0.07] text-zinc-300 hover:text-white transition-colors flex items-center gap-1"
                                                         >
-                                                            🔍 Nâng 4K
+                                                            <svg className="w-3 h-3 opacity-75" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+                                                                <path strokeLinecap="round" strokeLinejoin="round" d="M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4" />
+                                                            </svg>
+                                                            <span>Nâng 4K</span>
                                                         </button>
                                                         <button
                                                             type="button"
@@ -7529,10 +7534,14 @@ const App: React.FC = () => {
                                                                 applySlotImage('refFace1', src);
                                                                 showCleanToast('Đã khóa ảnh này vào Khe Khuôn Mặt Mẫu!');
                                                             }}
-                                                            className="px-2 py-1 rounded bg-[#1C1C22] hover:bg-[#25252D] border border-white/[0.07] text-zinc-300 hover:text-white transition-colors"
+                                                            className="px-2 py-1 rounded bg-[#1C1C22] hover:bg-[#25252D] border border-white/[0.07] text-zinc-300 hover:text-white transition-colors flex items-center gap-1"
                                                             title="Giữ khuôn mặt này cho các tấm chụp kế tiếp"
                                                         >
-                                                            👤 Lấy Mặt
+                                                            <svg className="w-3 h-3 opacity-75" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+                                                                <circle cx="12" cy="8" r="3.5" />
+                                                                <path strokeLinecap="round" strokeLinejoin="round" d="M5.5 20a6.5 6.5 0 0113 0" />
+                                                            </svg>
+                                                            <span>Lấy Mặt</span>
                                                         </button>
                                                     </div>
                                                     <button
@@ -7542,10 +7551,13 @@ const App: React.FC = () => {
                                                             try { subj = JSON.parse(jsonInput).subject || subj; } catch {}
                                                             handleDownloadImage(src, subj, true);
                                                         }}
-                                                        className="px-2.5 py-1 rounded bg-[#1C1C22] hover:bg-[#26262F] border border-white/[0.1] text-zinc-200 hover:text-primary-300 font-medium transition-colors ml-auto"
+                                                        className="px-2.5 py-1 rounded bg-[#1C1C22] hover:bg-[#26262F] border border-white/[0.1] text-zinc-200 hover:text-primary-300 font-medium transition-colors ml-auto flex items-center gap-1.5"
                                                         title="Tải ảnh JPEG 98% đã khử thủy ấn SynthID & cấy EXIF máy ảnh"
                                                     >
-                                                        🛡️ Tải Stealth
+                                                        <svg className="w-3 h-3 opacity-80" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+                                                            <path strokeLinecap="round" strokeLinejoin="round" d="M12 3l7 3v6c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6l7-3z" />
+                                                        </svg>
+                                                        <span>Tải Stealth</span>
                                                     </button>
                                                 </div>
                                             </div>
@@ -7631,7 +7643,7 @@ const App: React.FC = () => {
                                             <div className="flex flex-col">
                                                 <div className="flex items-center gap-2">
                                                     <label className="text-[10px] font-black text-white/40 uppercase tracking-[0.15em]">Dual Identity Mode</label>
-                                                    <span className="px-1.5 py-0.2 rounded bg-purple-500/20 text-purple-300 text-[8px] font-bold border border-purple-500/30">Google Vision</span>
+                                                    <span className="px-1.5 py-0.2 rounded bg-primary-500/15 text-primary-300 text-[8px] font-mono border border-primary-500/30">Google Vision</span>
                                                 </div>
                                                 <span className="text-[8px] text-white/30 uppercase">Ghép đôi 2 khuôn mặt độc lập</span>
                                             </div>
@@ -7735,7 +7747,7 @@ const App: React.FC = () => {
                         </div>
 
                         {/* Right Column: Sticky Variant Frames */}
-                        <div className="lg:col-span-7 lg:sticky lg:top-20 glass-card leica-viewfinder p-6 lg:p-8 flex flex-col relative border border-white/[0.08] min-h-[500px] lg:min-h-[640px]">
+                        <div className="lg:col-span-7 lg:sticky lg:top-28 glass-card leica-viewfinder p-6 lg:p-8 flex flex-col relative border border-white/[0.08] min-h-[500px] lg:min-h-[640px]">
                             <div className="pointer-events-none absolute top-4 left-4 w-3.5 h-3.5 border-t border-l border-primary-400/35" />
                             <div className="pointer-events-none absolute top-4 right-4 w-3.5 h-3.5 border-t border-r border-primary-400/35" />
                             <div className="pointer-events-none absolute bottom-4 left-4 w-3.5 h-3.5 border-b border-l border-primary-400/35" />
@@ -7955,7 +7967,7 @@ const App: React.FC = () => {
                         </div>
 
                         {/* Right Column: Sticky Output Gallery */}
-                        <div className="lg:col-span-7 lg:sticky lg:top-20 glass-card leica-viewfinder p-6 lg:p-8 flex flex-col relative border border-white/[0.08] min-h-[500px] lg:min-h-[640px]">
+                        <div className="lg:col-span-7 lg:sticky lg:top-28 glass-card leica-viewfinder p-6 lg:p-8 flex flex-col relative border border-white/[0.08] min-h-[500px] lg:min-h-[640px]">
                             <div className="pointer-events-none absolute top-4 left-4 w-3.5 h-3.5 border-t border-l border-primary-400/35" />
                             <div className="pointer-events-none absolute top-4 right-4 w-3.5 h-3.5 border-t border-r border-primary-400/35" />
                             <div className="pointer-events-none absolute bottom-4 left-4 w-3.5 h-3.5 border-b border-l border-primary-400/35" />
@@ -8156,7 +8168,7 @@ const App: React.FC = () => {
                         </div>
 
                         {/* Right Column: Sticky Output Gallery */}
-                        <div className="lg:col-span-7 lg:sticky lg:top-20 glass-card leica-viewfinder p-6 lg:p-8 flex flex-col relative border border-white/[0.08] min-h-[500px] lg:min-h-[640px]">
+                        <div className="lg:col-span-7 lg:sticky lg:top-28 glass-card leica-viewfinder p-6 lg:p-8 flex flex-col relative border border-white/[0.08] min-h-[500px] lg:min-h-[640px]">
                             <div className="pointer-events-none absolute top-4 left-4 w-3.5 h-3.5 border-t border-l border-primary-400/35" />
                             <div className="pointer-events-none absolute top-4 right-4 w-3.5 h-3.5 border-t border-r border-primary-400/35" />
                             <div className="pointer-events-none absolute bottom-4 left-4 w-3.5 h-3.5 border-b border-l border-primary-400/35" />
@@ -8575,13 +8587,13 @@ const App: React.FC = () => {
                                         const isExpanded = expandedPromptId === item.id;
                                         const isCopied = copiedPromptId === item.id;
                                         const sourceBadge = 
-                                            item.source === 'ANALYZE_IMAGE' ? { label: 'Phân tích ảnh', color: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/30' } :
-                                            item.source === 'TEXT_TO_JSON' ? { label: 'Convert Text', color: 'bg-indigo-500/20 text-indigo-300 border-indigo-500/30' } :
-                                            item.source === 'JSON_TO_IMG' ? { label: 'Tạo ảnh JSON', color: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30' } :
-                                            item.source === 'POSE' ? { label: 'Biến thể tư thế', color: 'bg-amber-500/20 text-amber-300 border-amber-500/30' } :
-                                            item.source === 'COMPOSE' ? { label: 'Ghép ảnh AI', color: 'bg-purple-500/20 text-purple-300 border-purple-500/30' } :
-                                            item.source === 'REFINE' ? { label: 'Tinh chỉnh', color: 'bg-pink-500/20 text-pink-300 border-pink-500/30' } :
-                                            { label: 'Trang phục', color: 'bg-blue-500/20 text-blue-300 border-blue-500/30' };
+                                            item.source === 'ANALYZE_IMAGE' ? { label: 'Phân tích ảnh', color: 'bg-white/[0.05] text-zinc-300 border-white/10' } :
+                                            item.source === 'TEXT_TO_JSON' ? { label: 'Convert Text', color: 'bg-white/[0.05] text-zinc-300 border-white/10' } :
+                                            item.source === 'JSON_TO_IMG' ? { label: 'Tạo ảnh JSON', color: 'bg-primary-500/15 text-primary-300 border-primary-500/30' } :
+                                            item.source === 'POSE' ? { label: 'Biến thể tư thế', color: 'bg-white/[0.05] text-zinc-300 border-white/10' } :
+                                            item.source === 'COMPOSE' ? { label: 'Ghép ảnh AI', color: 'bg-white/[0.05] text-zinc-300 border-white/10' } :
+                                            item.source === 'REFINE' ? { label: 'Tinh chỉnh', color: 'bg-primary-500/15 text-primary-300 border-primary-500/30' } :
+                                            { label: 'Trang phục', color: 'bg-white/[0.05] text-zinc-300 border-white/10' };
 
                                         return (
                                             <div 
@@ -8805,9 +8817,9 @@ const App: React.FC = () => {
                                         )}
                                         <div className="flex-1 min-w-0">
                                             <div className="flex items-center gap-3 mb-2">
-                                                <span className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest ${
-                                                    item.logType.includes('Image') ? 'bg-primary-500/20 text-primary-400' : 
-                                                    item.logType.includes('Text') ? 'bg-indigo-500/20 text-indigo-400' : 'bg-rose-500/20 text-rose-400'
+                                                <span className={`px-3 py-1 rounded-full text-[10px] font-mono font-semibold uppercase tracking-widest border ${
+                                                    item.logType.includes('Image') ? 'bg-primary-500/15 text-primary-300 border-primary-500/30' : 
+                                                    'bg-white/[0.05] text-zinc-300 border-white/10'
                                                 }`}>
                                                     {item.logType}
                                                 </span>
@@ -9047,10 +9059,10 @@ const App: React.FC = () => {
                             {duplicateCount > 0 ? (
                                 <button
                                     onClick={handleDeduplicateGallery}
-                                    className="px-3 py-1.5 text-xs font-black bg-gradient-to-r from-amber-500/20 to-orange-500/20 hover:from-amber-500/30 hover:to-orange-500/30 text-amber-300 border border-amber-500/40 rounded-xl transition-all flex items-center gap-1.5 shadow-lg animate-pulse"
+                                    className="px-3 py-1.5 text-xs font-semibold bg-primary-500/15 hover:bg-primary-500/25 text-primary-300 border border-primary-500/35 rounded-xl transition-all flex items-center gap-1.5"
                                     title="Phát hiện ảnh trùng lặp do đồng bộ nhiều lần, nhấp để dọn dẹp và gộp lại"
                                 >
-                                    <svg className="w-3.5 h-3.5 text-amber-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                                    <svg className="w-3.5 h-3.5 text-primary-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                                         <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
                                     </svg>
                                     <span>Dọn {duplicateCount} ảnh trùng lặp</span>
@@ -9120,7 +9132,7 @@ const App: React.FC = () => {
                                     {/* Gom vào Album */}
                                     <button 
                                         onClick={() => setIsBatchCollectionModalOpen(true)}
-                                        className="px-3 py-1.5 rounded-xl bg-indigo-600/30 hover:bg-indigo-600/50 border border-indigo-500/40 text-indigo-200 text-xs font-bold transition-all flex items-center gap-1.5 active:scale-95 shadow-md"
+                                        className="px-3 py-1.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-zinc-200 text-xs font-semibold transition-all flex items-center gap-1.5 active:scale-95"
                                         title="Gom các ảnh đã chọn vào Album / Bộ sưu tập"
                                     >
                                         <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
@@ -9201,7 +9213,7 @@ const App: React.FC = () => {
                                     {gallerySelection.size === 2 && (
                                         <button 
                                             onClick={() => setIsComparing(true)} 
-                                            className="px-3 py-1.5 rounded-xl bg-purple-600/30 hover:bg-purple-600/50 border border-purple-500/40 text-purple-200 text-xs font-bold transition-all flex items-center gap-1.5 active:scale-95"
+                                            className="px-3 py-1.5 rounded-xl bg-primary-500/15 hover:bg-primary-500/25 border border-primary-500/35 text-primary-300 text-xs font-semibold transition-all flex items-center gap-1.5 active:scale-95"
                                         >
                                             <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
                                                 <path strokeLinecap="round" strokeLinejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
@@ -9549,7 +9561,7 @@ const App: React.FC = () => {
             {gallerySelection.size === 2 && (
               <button
                 onClick={() => setIsComparing(true)}
-                className="px-3 py-2 rounded-xl bg-purple-600/30 hover:bg-purple-600/50 border border-purple-500/40 text-purple-200 text-xs font-bold flex items-center gap-1.5 transition-all active:scale-95 backdrop-blur-md"
+                className="px-3 py-2 rounded-xl bg-primary-500/15 hover:bg-primary-500/25 border border-primary-500/35 text-primary-300 text-xs font-semibold flex items-center gap-1.5 transition-all active:scale-95 backdrop-blur-md"
               >
                 <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />

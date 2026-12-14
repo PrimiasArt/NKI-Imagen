@@ -276,22 +276,22 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         className="w-full max-w-3xl bg-slate-900/80 border border-white/20 rounded-[32px] shadow-[0_30px_90px_rgba(0,0,0,0.85),inset_0_1px_1px_rgba(255,255,255,0.35)] backdrop-blur-3xl overflow-hidden flex flex-col max-h-[90vh] text-left"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* visionOS Spatial Glass Header */}
-        <div className="px-6 py-4 border-b border-white/10 flex items-center justify-between bg-white/[0.03] backdrop-blur-md">
+        {/* Leica System Header */}
+        <div className="px-6 py-4 border-b border-white/10 flex items-center justify-between bg-white/[0.03]">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-primary-500/20 to-primary-500/5 border border-primary-500/30 flex items-center justify-center text-primary-400 shadow-[0_0_15px_rgba(var(--primary-500-rgb),0.2)]">
-              <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+            <div className="w-10 h-10 rounded-xl bg-primary-500/15 border border-primary-500/35 flex items-center justify-center text-primary-300">
+              <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
                 <circle cx="12" cy="12" r="3" />
               </svg>
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="text-sm font-black text-white tracking-wider uppercase">
+                <h2 className="text-sm font-bold text-white tracking-wider uppercase">
                   {t('settings.title')}
                 </h2>
-                <span className="text-[10px] bg-white/10 text-white/80 font-mono px-2 py-0.5 rounded-full border border-white/15">
-                  visionOS
+                <span className="text-[10px] bg-primary-500/15 text-primary-300 font-mono px-2 py-0.5 rounded border border-primary-500/30">
+                  M4.3
                 </span>
               </div>
               <p className="text-[11px] text-white/50">{t('settings.subtitle')}</p>
@@ -299,115 +299,110 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </div>
           <button
             onClick={onClose}
-            className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 hover:scale-105 active:scale-95 text-white/60 hover:text-white flex items-center justify-center transition-all border border-white/15 backdrop-blur-md"
+            className="w-8 h-8 rounded-lg bg-white/5 hover:bg-white/15 text-white/60 hover:text-white flex items-center justify-center transition-colors border border-white/10"
             title="Đóng (Close)"
           >
             ✕
           </button>
         </div>
 
-        {/* visionOS Segmented Tab Bar */}
-        <div className="p-2 border-b border-white/10 bg-black/30 backdrop-blur-xl">
-          <div className="flex flex-wrap gap-1 p-1 bg-white/[0.03] border border-white/10 rounded-2xl">
+        {/* Precision Segmented Tab Bar */}
+        <div className="p-2 border-b border-white/10 bg-[#111114]">
+          <div className="flex flex-wrap gap-1 p-1 bg-[#16161A] border border-white/10 rounded-lg">
             <button
               onClick={() => setActiveTab('language')}
-              className={`px-3.5 py-2 text-xs font-bold transition-all rounded-xl flex items-center gap-2 ${
+              className={`px-3 py-1.5 text-xs font-medium transition-colors rounded-md flex items-center gap-2 border ${
                 activeTab === 'language'
-                  ? 'bg-white/20 text-white shadow-[0_4px_16px_rgba(0,0,0,0.4),inset_0_1px_0_rgba(255,255,255,0.3)] border border-white/25 font-black'
-                  : 'text-white/60 hover:text-white hover:bg-white/5'
+                  ? 'bg-[#202025] text-primary-300 border-primary-500/35 font-semibold'
+                  : 'text-zinc-400 border-transparent hover:text-white'
               }`}
             >
-              <span>🌐</span>
               <span>{t('settings.tab.language')}</span>
-              <span className="text-[11px]">{SUPPORTED_LANGUAGES.find(l => l.code === lang)?.flag}</span>
+              <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-white/10 text-zinc-300">
+                {lang.toUpperCase()}
+              </span>
             </button>
 
             <button
               onClick={() => setActiveTab('storage')}
-              className={`px-3.5 py-2 text-xs font-bold transition-all rounded-xl flex items-center gap-2 ${
+              className={`px-3 py-1.5 text-xs font-medium transition-colors rounded-md flex items-center gap-2 border ${
                 activeTab === 'storage'
-                  ? 'bg-white/20 text-white shadow-[0_4px_16px_rgba(0,0,0,0.4),inset_0_1px_0_rgba(255,255,255,0.3)] border border-white/25 font-black'
-                  : 'text-white/60 hover:text-white hover:bg-white/5'
+                  ? 'bg-[#202025] text-primary-300 border-primary-500/35 font-semibold'
+                  : 'text-zinc-400 border-transparent hover:text-white'
               }`}
             >
-              <span>📁</span>
               <span>{t('settings.tab.storage')}</span>
             </button>
 
             <button
               onClick={() => setActiveTab('gallery')}
-              className={`px-3.5 py-2 text-xs font-bold transition-all rounded-xl flex items-center gap-2 ${
+              className={`px-3 py-1.5 text-xs font-medium transition-colors rounded-md flex items-center gap-2 border ${
                 activeTab === 'gallery'
-                  ? 'bg-white/20 text-white shadow-[0_4px_16px_rgba(0,0,0,0.4),inset_0_1px_0_rgba(255,255,255,0.3)] border border-white/25 font-black'
-                  : 'text-white/60 hover:text-white hover:bg-white/5'
+                  ? 'bg-[#202025] text-primary-300 border-primary-500/35 font-semibold'
+                  : 'text-zinc-400 border-transparent hover:text-white'
               }`}
             >
-              <span>🖼️</span>
               <span>{t('settings.tab.gallery')}</span>
-              <span className="text-[10px] bg-white/10 px-1.5 py-0.5 rounded-full text-white/70 font-mono">
+              <span className="text-[10px] bg-white/10 px-1.5 py-0.2 rounded text-zinc-300 font-mono">
                 {galleryEstimate.count}
               </span>
             </button>
 
             <button
               onClick={() => setActiveTab('drive')}
-              className={`px-3.5 py-2 text-xs font-bold transition-all rounded-xl flex items-center gap-2 ${
+              className={`px-3 py-1.5 text-xs font-medium transition-colors rounded-md flex items-center gap-2 border ${
                 activeTab === 'drive'
-                  ? 'bg-white/20 text-white shadow-[0_4px_16px_rgba(0,0,0,0.4),inset_0_1px_0_rgba(255,255,255,0.3)] border border-white/25 font-black'
-                  : 'text-white/60 hover:text-white hover:bg-white/5'
+                  ? 'bg-[#202025] text-primary-300 border-primary-500/35 font-semibold'
+                  : 'text-zinc-400 border-transparent hover:text-white'
               }`}
             >
-              <span>☁️</span>
               <span>{t('settings.tab.drive')}</span>
               {googleUser && getAccessToken() ? (
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
               ) : (
-                <span className="text-[10px] bg-amber-500/20 text-amber-300 px-1.5 py-0.2 rounded-full">!</span>
+                <span className="w-1.5 h-1.5 rounded-full bg-zinc-500"></span>
               )}
             </button>
 
             <button
               onClick={() => setActiveTab('update')}
-              className={`px-3.5 py-2 text-xs font-bold transition-all rounded-xl flex items-center gap-2 ${
+              className={`px-3 py-1.5 text-xs font-medium transition-colors rounded-md flex items-center gap-2 border ${
                 activeTab === 'update'
-                  ? 'bg-white/20 text-white shadow-[0_4px_16px_rgba(0,0,0,0.4),inset_0_1px_0_rgba(255,255,255,0.3)] border border-white/25 font-black'
-                  : 'text-white/60 hover:text-white hover:bg-white/5'
+                  ? 'bg-[#202025] text-primary-300 border-primary-500/35 font-semibold'
+                  : 'text-zinc-400 border-transparent hover:text-white'
               }`}
             >
-              <span>🚀</span>
               <span>{t('settings.tab.update')}</span>
               {updateInfo?.hasUpdate && (
-                <span className="w-2 h-2 rounded-full bg-primary-400 animate-ping"></span>
+                <span className="w-1.5 h-1.5 rounded-full bg-primary-400 animate-ping"></span>
               )}
             </button>
 
             <button
               onClick={() => setActiveTab('anti-ai')}
-              className={`px-3.5 py-2 text-xs font-bold transition-all rounded-xl flex items-center gap-2 ${
+              className={`px-3 py-1.5 text-xs font-medium transition-colors rounded-md flex items-center gap-2 border ${
                 activeTab === 'anti-ai'
-                  ? 'bg-white/20 text-white shadow-[0_4px_16px_rgba(0,0,0,0.4),inset_0_1px_0_rgba(255,255,255,0.3)] border border-white/25 font-black'
-                  : 'text-white/60 hover:text-white hover:bg-white/5'
+                  ? 'bg-[#202025] text-primary-300 border-primary-500/35 font-semibold'
+                  : 'text-zinc-400 border-transparent hover:text-white'
               }`}
             >
-              <span>🛡️</span>
               <span>{t('settings.tab.antiAi')}</span>
               {antiAiSettings.enabled && (
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
               )}
             </button>
 
             <button
               onClick={() => setActiveTab('models')}
-              className={`px-3.5 py-2 text-xs font-bold transition-all rounded-xl flex items-center gap-2 ${
+              className={`px-3 py-1.5 text-xs font-medium transition-colors rounded-md flex items-center gap-2 border ${
                 activeTab === 'models'
-                  ? 'bg-white/20 text-white shadow-[0_4px_16px_rgba(0,0,0,0.4),inset_0_1px_0_rgba(255,255,255,0.3)] border border-white/25 font-black'
-                  : 'text-white/60 hover:text-white hover:bg-white/5'
+                  ? 'bg-[#202025] text-primary-300 border-primary-500/35 font-semibold'
+                  : 'text-zinc-400 border-transparent hover:text-white'
               }`}
             >
-              <span>🤖</span>
               <span>Mô Hình & Studio</span>
-              <span className="text-[9px] bg-gradient-to-r from-purple-500/20 to-cyan-500/20 text-cyan-300 font-mono px-1.5 py-0.2 rounded-full border border-cyan-500/30 font-bold">
-                2K HD
+              <span className="text-[9px] bg-primary-500/15 text-primary-300 font-mono px-1.5 py-0.2 rounded border border-primary-500/30 font-semibold">
+                2K
               </span>
             </button>
           </div>
@@ -415,25 +410,26 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
         {/* Tab Content */}
         <div className="p-6 overflow-y-auto space-y-6 flex-1 text-sm custom-scrollbar">
-          {/* TAB 0: NGÔN NGỮ (LANGUAGE) - Apple Vision Pro Spatial Tiles */}
+          {/* TAB 0: NGÔN NGỮ (LANGUAGE) */}
           {activeTab === 'language' && (
             <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-200">
-              <div className="flex items-start justify-between">
+              <div className="flex items-start justify-between gap-3">
                 <div>
-                  <h3 className="text-base font-black text-white tracking-wide flex items-center gap-2">
-                    <span>🌐</span> {t('settings.lang.title')}
+                  <h3 className="text-sm font-bold text-white tracking-wide uppercase flex items-center gap-2">
+                    <span className="w-1.5 h-1.5 rounded-full bg-primary-400" />
+                    <span>{t('settings.lang.title')}</span>
                   </h3>
                   <p className="text-xs text-white/60 mt-1 max-w-lg leading-relaxed">
                     {t('settings.lang.desc')}
                   </p>
                 </div>
-                <div className="px-3 py-1.5 rounded-full bg-white/10 border border-white/15 backdrop-blur-md text-[11px] font-bold text-white flex items-center gap-1.5 shadow-inner">
-                  <span>{SUPPORTED_LANGUAGES.find(l => l.code === lang)?.flag}</span>
+                <div className="px-3 py-1.5 rounded-lg bg-white/10 border border-white/15 text-[11px] font-semibold text-white flex items-center gap-1.5">
+                  <span className="font-mono text-[10px] text-primary-300">{lang.toUpperCase()}</span>
                   <span>{SUPPORTED_LANGUAGES.find(l => l.code === lang)?.nativeName}</span>
                 </div>
               </div>
 
-              {/* Apple visionOS Spatial Language Grid */}
+              {/* Leica Engraved Language Grid */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {SUPPORTED_LANGUAGES.map((item) => {
                   const isSelected = lang === item.code;
@@ -443,23 +439,24 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       onClick={() => {
                         setLanguage(item.code);
                       }}
-                      className={`p-4 rounded-2xl border text-left transition-all duration-200 flex items-center justify-between group relative backdrop-blur-xl ${
+                      className={`p-3.5 rounded-xl border text-left transition-colors flex items-center justify-between group relative ${
                         isSelected
-                          ? 'bg-gradient-to-r from-primary-500/20 to-primary-500/10 border-primary-400 text-white shadow-[0_10px_30px_rgba(var(--primary-500-rgb),0.25),inset_0_1px_1px_rgba(255,255,255,0.3)] scale-[1.01]'
-                          : 'bg-white/[0.04] border-white/10 text-white/70 hover:bg-white/[0.09] hover:border-white/25 hover:text-white active:scale-[0.99]'
+                          ? 'bg-primary-500/15 border-primary-400/60 text-white'
+                          : 'bg-white/[0.04] border-white/10 text-white/70 hover:bg-white/[0.08] hover:border-white/25 hover:text-white'
                       }`}
                     >
                       <div className="flex items-center gap-3.5">
-                        <span className="text-3xl filter drop-shadow-[0_4px_10px_rgba(0,0,0,0.5)]">
-                          {item.flag}
+                        <span className={`w-10 h-10 rounded-lg font-mono text-xs font-semibold flex items-center justify-center border ${
+                          isSelected
+                            ? 'bg-primary-500/20 border-primary-400/50 text-primary-300'
+                            : 'bg-[#16161A] border-white/10 text-zinc-400'
+                        }`}>
+                          {item.code.toUpperCase()}
                         </span>
                         <div>
                           <div className="flex items-center gap-2">
-                            <span className="text-sm font-black tracking-wide text-white">
+                            <span className="text-sm font-bold tracking-wide text-white">
                               {item.nativeName}
-                            </span>
-                            <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-white/10 text-white/60 border border-white/10">
-                              {item.code.toUpperCase()}
                             </span>
                           </div>
                           <div className="text-xs text-white/50 mt-0.5">
@@ -469,11 +466,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       </div>
 
                       {isSelected ? (
-                        <div className="w-7 h-7 rounded-full bg-primary-500 text-black flex items-center justify-center font-bold text-sm shadow-[0_0_12px_rgba(var(--primary-500-rgb),0.6)]">
+                        <div className="w-6 h-6 rounded-md bg-primary-500 text-[#0B0B0C] flex items-center justify-center font-bold text-xs">
                           ✓
                         </div>
                       ) : (
-                        <div className="w-7 h-7 rounded-full border border-white/20 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity text-white/40">
+                        <div className="w-6 h-6 rounded-md border border-white/15 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity text-white/50 text-xs">
                           →
                         </div>
                       )}
@@ -482,9 +479,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 })}
               </div>
 
-              {/* visionOS Info Card */}
-              <div className="p-4 rounded-2xl bg-white/[0.03] border border-white/10 backdrop-blur-md flex items-center gap-3 text-xs text-white/60">
-                <span className="text-xl">✨</span>
+              {/* Info Card */}
+              <div className="p-3.5 rounded-xl bg-white/[0.03] border border-white/10 flex items-center gap-3 text-xs text-white/60">
+                <span className="w-1.5 h-1.5 rounded-full bg-primary-400 flex-none" />
                 <p className="leading-relaxed">
                   Toàn bộ giao diện, thanh điều hướng, cài đặt và NKI AI Photo Studio sẽ được cập nhật tức thì sang ngôn ngữ bạn đã chọn.
                 </p>
@@ -499,7 +496,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <div className="p-4 rounded-xl bg-white/[0.02] border border-white/10 space-y-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <span className="text-base">☁️</span>
+                    <span className="w-1.5 h-1.5 rounded-full bg-primary-400" />
                     <div>
                       <h3 className="font-bold text-white text-xs uppercase tracking-wide">
                         Thư Mục Gốc Trên Google Drive
@@ -554,7 +551,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <div className="p-4 rounded-xl bg-white/[0.02] border border-white/10 space-y-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <span className="text-base">💻</span>
+                    <span className="w-1.5 h-1.5 rounded-full bg-primary-400" />
                     <div>
                       <h3 className="font-bold text-white text-xs uppercase tracking-wide">
                         Thư Mục Lưu Trên Máy Tính (Local Directory)
@@ -577,7 +574,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
                 <div className="p-3 bg-black/40 border border-white/10 rounded-xl flex items-center justify-between">
                   <div className="flex items-center gap-2 overflow-hidden">
-                    <span className="text-primary-400 text-sm">📁</span>
+                    <span className="text-primary-400 font-mono text-xs">/</span>
                     <div className="truncate">
                       <span className="text-xs font-mono text-white/90">
                         {localFolderName ? localFolderName : 'Chưa chọn (Trình duyệt sẽ tải về thư mục Downloads mặc định)'}
@@ -628,7 +625,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               {/* Naming Pattern Setting */}
               <div className="p-4 rounded-xl bg-white/[0.02] border border-white/10 space-y-3">
                 <div className="flex items-center gap-2">
-                  <span className="text-base">🏷️</span>
+                  <span className="w-1.5 h-1.5 rounded-full bg-primary-400" />
                   <div>
                     <h3 className="font-bold text-white text-xs uppercase tracking-wide">
                       Quy Tắc Đặt Tên Tệp Ảnh (File Naming)
@@ -681,16 +678,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           {activeTab === 'gallery' && (
             <div className="space-y-6">
               {/* Storage Engine Status */}
-              <div className="p-4 rounded-xl bg-emerald-500/5 border border-emerald-500/20 space-y-3">
+              <div className="p-4 rounded-xl bg-white/[0.03] border border-white/10 space-y-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-lg bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center text-emerald-400 text-sm">
-                      💾
+                    <div className="w-8 h-8 rounded-lg bg-primary-500/15 border border-primary-500/30 flex items-center justify-center text-primary-300 font-mono text-xs font-bold">
+                      DB
                     </div>
                     <div>
                       <h3 className="font-bold text-white text-xs uppercase tracking-wide flex items-center gap-2">
                         <span>Bộ Nhớ IndexedDB Studio</span>
-                        <span className="text-[9px] bg-emerald-400/20 text-emerald-300 px-1.5 py-0.5 rounded font-mono">
+                        <span className="text-[9px] bg-primary-500/15 text-primary-300 border border-primary-500/30 px-1.5 py-0.5 rounded font-mono">
                           Vĩnh Viễn
                         </span>
                       </h3>
@@ -708,7 +705,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </div>
                   <div className="p-3 bg-black/40 border border-white/10 rounded-xl text-center">
                     <span className="text-[11px] text-white/50 block">Dung lượng sử dụng</span>
-                    <span className="text-lg font-black text-emerald-400 font-mono">
+                    <span className="text-lg font-black text-primary-300 font-mono">
                       {galleryEstimate.formattedSize}
                     </span>
                   </div>
@@ -742,7 +739,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               {/* Danger Zone: Clear Gallery */}
               <div className="p-4 rounded-xl bg-red-500/5 border border-red-500/20 space-y-3">
                 <div className="flex items-center gap-2">
-                  <span className="text-red-400 text-sm">⚠️</span>
+                  <span className="w-1.5 h-1.5 rounded-full bg-red-400" />
                   <h3 className="font-bold text-red-400 text-xs uppercase tracking-wide">
                     Dọn Dẹp Bộ Nhớ Thư Viện
                   </h3>
@@ -833,7 +830,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         }
                       }}
                       disabled={isConnectingDrive}
-                      className="px-3.5 py-1.5 bg-emerald-500 hover:bg-emerald-600 text-white rounded-lg text-xs font-bold transition-all shadow-[0_0_12px_rgba(16,185,129,0.2)] flex items-center gap-1.5"
+                      className="px-3.5 py-1.5 bg-primary-500 hover:bg-primary-400 text-[#0B0B0C] rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5"
                     >
                       <span>{isConnectingDrive ? 'Đang mở đăng nhập...' : 'Kết Nối Drive'}</span>
                     </button>
@@ -843,23 +840,25 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
               {/* Cloud Vault - Multi-device Sync Box */}
               {googleUser && getAccessToken() && (
-                <div className="p-4 rounded-xl bg-gradient-to-r from-primary-950/40 via-black/40 to-indigo-950/40 border border-primary-500/30 space-y-4">
-                  <div className="flex items-center justify-between">
+                <div className="p-4 rounded-xl bg-[#131316] border border-primary-500/35 space-y-4">
+                  <div className="flex items-center justify-between gap-3 flex-wrap">
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-xl bg-primary-500/20 border border-primary-500/30 flex items-center justify-center text-primary-300 text-lg font-black shadow-lg">
-                        ☁️
+                      <div className="w-10 h-10 rounded-lg bg-primary-500/15 border border-primary-500/30 flex items-center justify-center text-primary-300">
+                        <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z" />
+                        </svg>
                       </div>
                       <div>
                         <div className="flex items-center gap-2">
                           <h3 className="font-bold text-white text-xs uppercase tracking-wide">
                             Đồng Bộ Toàn Diện Đa Thiết Bị (Cloud Vault)
                           </h3>
-                          <span className="text-[9px] bg-primary-500/20 text-primary-300 font-mono px-2 py-0.5 rounded-full border border-primary-500/30">
+                          <span className="text-[9px] bg-primary-500/15 text-primary-300 font-mono px-2 py-0.5 rounded border border-primary-500/30">
                             Sync 2 Chiều
                           </span>
                         </div>
                         <p className="text-[11px] text-white/60">
-                          Đồng bộ cả Kho Prompt JSON, Bộ Sưu Tập, Presets và Thư Viện Ảnh dùng chung giữa các máy
+                          Đồng bộ Kho Nhân Vật Mẫu, Kho Prompt JSON, Bộ Sưu Tập, Presets và Thư Viện Ảnh giữa các máy
                         </p>
                       </div>
                     </div>
@@ -867,7 +866,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <button
                       onClick={onSyncCloudVault}
                       disabled={isCloudVaultSyncing}
-                      className="px-4 py-2 bg-gradient-to-r from-primary-500 to-emerald-400 hover:from-primary-400 hover:to-emerald-300 text-black font-black uppercase text-xs rounded-xl shadow-lg shadow-primary-500/25 active:scale-95 transition-all flex items-center gap-1.5"
+                      className="px-4 py-2 bg-primary-500 hover:bg-primary-400 text-[#0B0B0C] font-semibold uppercase text-xs rounded-lg transition-colors flex items-center gap-1.5"
                     >
                       {isCloudVaultSyncing ? (
                         <>
@@ -878,10 +877,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           <span>Đang đồng bộ...</span>
                         </>
                       ) : (
-                        <>
-                          <span>⚡</span>
-                          <span>Đồng Bộ Ngay</span>
-                        </>
+                        <span>Đồng Bộ Ngay</span>
                       )}
                     </button>
                   </div>
@@ -907,7 +903,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <div className="p-4 rounded-xl bg-white/[0.02] border border-white/10 space-y-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <span className="text-base">🌐</span>
+                    <span className="w-1.5 h-1.5 rounded-full bg-primary-400" />
                     <div>
                       <h3 className="font-bold text-white text-xs uppercase tracking-wide">
                         Kiểm Tra Tên Miền (Domain Diagnostic)
@@ -1100,8 +1096,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <div className="p-4 rounded-xl bg-white/[0.02] border border-white/10 space-y-4">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-primary-500/10 border border-primary-500/30 flex items-center justify-center text-primary-400 font-bold text-lg">
-                      🚀
+                    <div className="w-10 h-10 rounded-lg bg-primary-500/15 border border-primary-500/30 flex items-center justify-center text-primary-300 font-mono font-bold text-xs">
+                      M4.3
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
@@ -1147,7 +1143,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <div className="flex items-center justify-between">
                   <div>
                     <h3 className="font-bold text-white text-xs uppercase tracking-wide flex items-center gap-2">
-                      <span>⚡</span>
+                      <span className="w-1.5 h-1.5 rounded-full bg-primary-400" />
                       <span>Kiểm Tra Bản Cập Nhật Mới (1-Click Update)</span>
                     </h3>
                     <p className="text-[11px] text-white/50">
@@ -1172,21 +1168,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       }
                     }}
                     disabled={isCheckingUpdate}
-                    className="px-4 py-2 bg-primary-500 hover:bg-primary-600 disabled:opacity-50 text-white font-bold text-xs rounded-xl transition-all shadow-[0_0_12px_rgba(16,185,129,0.25)] flex items-center gap-1.5"
+                    className="px-4 py-2 bg-primary-500 hover:bg-primary-400 disabled:opacity-50 text-[#0B0B0C] font-semibold text-xs rounded-lg transition-colors flex items-center gap-1.5"
                   >
                     {isCheckingUpdate ? (
                       <>
-                        <svg className="animate-spin h-3.5 w-3.5 text-white" fill="none" viewBox="0 0 24 24">
+                        <svg className="animate-spin h-3.5 w-3.5 text-black" fill="none" viewBox="0 0 24 24">
                           <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
                           <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                         </svg>
                         <span>Đang kiểm tra...</span>
                       </>
                     ) : (
-                      <>
-                        <span>🔍</span>
-                        <span>Kiểm Tra Cập Nhật</span>
-                      </>
+                      <span>Kiểm Tra Cập Nhật</span>
                     )}
                   </button>
                 </div>
@@ -1195,12 +1188,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 {updateInfo && (
                   <div className="animate-in fade-in duration-300">
                     {updateInfo.hasUpdate ? (
-                      <div className="p-4 rounded-xl bg-primary-950/40 border border-primary-500/40 space-y-3">
-                        <div className="flex items-center justify-between">
+                      <div className="p-4 rounded-xl bg-primary-500/10 border border-primary-500/35 space-y-3">
+                        <div className="flex items-center justify-between gap-3 flex-wrap">
                           <div className="flex items-center gap-2">
-                            <span className="text-xl">🎉</span>
+                            <span className="w-2 h-2 rounded-full bg-primary-400" />
                             <div>
-                              <h4 className="font-bold text-white text-xs">Đã tìm thấy bản cập nhật mới!</h4>
+                              <h4 className="font-bold text-white text-xs">Đã tìm thấy bản cập nhật mới</h4>
                               <p className="text-[11px] text-white/70">
                                 Commit: <span className="font-mono text-primary-300">{updateInfo.latestCommitSha}</span>
                               </p>
@@ -1216,9 +1209,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                               await triggerSwUpdate();
                             }}
                             disabled={isApplyingUpdate}
-                            className="px-4 py-2 bg-gradient-to-r from-primary-400 to-emerald-400 hover:from-primary-300 hover:to-emerald-300 text-black font-black uppercase text-xs rounded-xl shadow-lg shadow-primary-500/30 active:scale-95 transition-all flex items-center gap-1.5"
+                            className="px-4 py-2 bg-primary-500 hover:bg-primary-400 text-[#0B0B0C] font-semibold uppercase text-xs rounded-lg transition-colors flex items-center gap-1.5"
                           >
-                            {isApplyingUpdate ? 'Đang nạp code mới...' : '⚡ Cập Nhật 1-Click Ngay'}
+                            {isApplyingUpdate ? 'Đang nạp code mới...' : 'Cập Nhật 1-Click Ngay'}
                           </button>
                         </div>
                         {updateInfo.latestCommitMessage && (
@@ -1229,13 +1222,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       </div>
                     ) : updateInfo.error ? (
                       <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs flex items-center gap-2">
-                        <span>ℹ️</span>
+                        <span>!</span>
                         <span>{updateInfo.error}</span>
                       </div>
                     ) : (
                       <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-200 text-xs flex items-center gap-2">
-                        <span>✅</span>
-                        <span>Bạn đang sử dụng phiên bản mới nhất từ kho lưu trữ!</span>
+                        <span>✓</span>
+                        <span>Bạn đang sử dụng phiên bản mới nhất từ kho lưu trữ.</span>
                       </div>
                     )}
                   </div>
@@ -1244,23 +1237,23 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
               {/* Box 3: PWA Desktop App Installation */}
               <div className="p-4 rounded-xl bg-white/[0.02] border border-white/10 space-y-4">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-3 flex-wrap">
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-indigo-500/10 border border-indigo-500/30 flex items-center justify-center text-indigo-400 font-bold text-lg">
-                      🖥️
+                    <div className="w-10 h-10 rounded-lg bg-white/5 border border-white/10 flex items-center justify-center text-zinc-300 font-mono font-bold text-xs">
+                      PWA
                     </div>
                     <div>
                       <h3 className="font-bold text-white text-xs uppercase tracking-wide">
                         Cài Đặt Ứng Dụng Desktop (PWA)
                       </h3>
                       <p className="text-[11px] text-white/50">
-                        Chạy cửa sổ độc lập, tiết kiệm RAM (~60MB), có Icon ngoài màn hình
+                        Chạy cửa sổ độc lập, tiết kiệm RAM (~60MB), có biểu tượng ngoài màn hình
                       </p>
                     </div>
                   </div>
 
                   {isRunningStandalone() ? (
-                    <span className="px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-bold flex items-center gap-1.5">
+                    <span className="px-3 py-1.5 rounded-lg bg-primary-500/15 border border-primary-500/30 text-primary-300 text-xs font-semibold flex items-center gap-1.5">
                       <span>✓</span>
                       <span>Đang chạy Desktop App</span>
                     </span>
@@ -1273,9 +1266,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           setTimeout(() => setInstallSuccessMessage(false), 4000);
                         }
                       }}
-                      className="px-4 py-2 bg-indigo-500 hover:bg-indigo-600 text-white font-bold text-xs rounded-xl transition-all shadow-[0_0_12px_rgba(99,102,241,0.3)] flex items-center gap-1.5"
+                      className="px-4 py-2 bg-primary-500 hover:bg-primary-400 text-[#0B0B0C] font-semibold text-xs rounded-lg transition-colors flex items-center gap-1.5"
                     >
-                      <span>📲</span>
                       <span>Cài Đặt Vào Máy Tính</span>
                     </button>
                   ) : (
@@ -1286,8 +1278,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
 
                 {installSuccessMessage && (
-                  <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs font-bold animate-in fade-in">
-                    🎉 Đã thêm ứng dụng ra màn hình Desktop thành công!
+                  <div className="p-3 rounded-lg bg-primary-500/15 border border-primary-500/30 text-primary-300 text-xs font-semibold animate-in fade-in">
+                    ✓ Đã thêm ứng dụng ra màn hình Desktop thành công.
                   </div>
                 )}
               </div>
@@ -1295,7 +1287,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               {/* Box 4: Hướng dẫn cơ chế cập nhật tự động */}
               <div className="p-4 rounded-xl bg-black/40 border border-white/10 space-y-2 text-xs text-white/70">
                 <h4 className="font-bold text-white uppercase tracking-wider text-[11px] flex items-center gap-1.5">
-                  <span>💡</span>
+                  <span className="w-1.5 h-1.5 rounded-full bg-primary-400" />
                   <span>Cơ Chế Auto-Update 1-Click Hoạt Động Như Thế Nào?</span>
                 </h4>
                 <ul className="space-y-1.5 list-disc pl-4 text-white/60 text-[11px] leading-relaxed">
@@ -1317,19 +1309,21 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           {activeTab === 'anti-ai' && (
             <div className="space-y-6 animate-in fade-in duration-300">
               {/* Banner Header */}
-              <div className="p-4 rounded-2xl bg-gradient-to-r from-emerald-500/15 via-teal-500/10 to-indigo-500/10 border border-emerald-500/30 flex items-start gap-4">
-                <div className="w-10 h-10 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center flex-none text-xl border border-emerald-500/30">
-                  🛡️
+              <div className="p-4 rounded-xl bg-[#131316] border border-primary-500/30 flex items-start gap-4">
+                <div className="w-10 h-10 rounded-lg bg-primary-500/15 text-primary-300 flex items-center justify-center flex-none border border-primary-500/30">
+                  <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 3l7 3v6c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6l7-3z" />
+                  </svg>
                 </div>
                 <div className="space-y-1">
-                  <h4 className="text-sm font-bold text-white flex items-center gap-2">
-                    Bộ Lọc Khử Dấu Vết AI & Ngụy Trang Máy Ảnh Thật
-                    <span className="text-[9px] uppercase tracking-wider bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full border border-emerald-500/30 font-bold">
+                  <h4 className="text-sm font-bold text-white flex items-center gap-2 flex-wrap">
+                    <span>Bộ Lọc Khử Dấu Vết AI & Ngụy Trang Máy Ảnh Thật</span>
+                    <span className="text-[9px] font-mono uppercase tracking-wider bg-primary-500/15 text-primary-300 px-2 py-0.5 rounded border border-primary-500/30 font-semibold">
                       Anti-AI Camouflage
                     </span>
                   </h4>
                   <p className="text-xs text-white/60 leading-relaxed">
-                    Giải pháp toàn diện giúp hình ảnh vượt qua các bộ quét nhận diện AI (Facebook, TikTok, Sightengine, Hive...) bằng cách phá vỡ thủy ấn số <strong className="text-emerald-300">SynthID</strong> của Google, làm sạch siêu dữ liệu và cấy EXIF máy ảnh chuyên nghiệp.
+                    Giải pháp toàn diện giúp hình ảnh vượt qua các bộ quét nhận diện AI bằng cách phá vỡ thủy ấn số <strong className="text-primary-300">SynthID</strong>, làm sạch siêu dữ liệu và cấy EXIF máy ảnh quang học thực tế.
                   </p>
                 </div>
               </div>
@@ -1606,9 +1600,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       const cleaned = sanitizePromptAntiAi(sanitizePromptInput);
                       setSanitizedPromptResult(cleaned);
                     }}
-                    className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-md"
+                    className="px-4 py-1.5 bg-primary-500 hover:bg-primary-400 text-[#0B0B0C] rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5"
                   >
-                    <span>🧹</span>
                     <span>Làm Sạch Prompt Ngay</span>
                   </button>
                 </div>
@@ -1625,13 +1618,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
           )}
 
-          {/* TAB 7: MÔ HÌNH AI & STUDIO HIGH-RES (visionOS Model Engine) */}
+          {/* TAB 7: MÔ HÌNH AI & STUDIO HIGH-RES */}
           {activeTab === 'models' && (
             <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-200">
-              <div className="flex items-start justify-between">
+              <div className="flex items-start justify-between gap-3 flex-wrap">
                 <div>
-                  <h3 className="text-base font-bold text-white flex items-center gap-2">
-                    <span>🤖</span>
+                  <h3 className="text-sm font-bold text-white uppercase tracking-wide flex items-center gap-2">
+                    <span className="w-1.5 h-1.5 rounded-full bg-primary-400" />
                     <span>Tùy Chỉnh Mô Hình AI & Độ Phân Giải Studio</span>
                   </h3>
                   <p className="text-xs text-white/50 mt-1">
@@ -1641,24 +1634,24 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setStudioConfig(DEFAULT_STUDIO_CONFIG)}
-                  className="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-white/70 hover:text-white border border-white/10 text-xs font-semibold transition-all"
+                  className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-white/70 hover:text-white border border-white/10 text-xs font-semibold transition-colors"
                 >
                   ↺ Khôi Phục Mặc Định HQ
                 </button>
               </div>
 
               {/* Blurry Fix Information Callout */}
-              <div className="p-4 rounded-2xl bg-gradient-to-r from-purple-500/10 via-indigo-500/10 to-cyan-500/10 border border-purple-500/30 flex items-start gap-3">
-                <span className="text-2xl flex-shrink-0">🔍</span>
+              <div className="p-4 rounded-xl bg-[#131316] border border-primary-500/30 flex items-start gap-3">
+                <span className="w-2 h-2 rounded-full bg-primary-400 mt-1.5 flex-shrink-0" />
                 <div className="space-y-1">
-                  <div className="text-xs font-bold text-purple-200 flex items-center gap-2">
-                    <span>Khắc Phục Lỗi Ảnh Mờ & Độ Phân Giải Thấp</span>
-                    <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-mono text-[10px] font-bold border border-emerald-500/30">
-                      FIXED
+                  <div className="text-xs font-bold text-white flex items-center gap-2">
+                    <span>Chuẩn Quang Học 2K High-Resolution Pipeline</span>
+                    <span className="px-2 py-0.5 rounded bg-primary-500/15 text-primary-300 font-mono text-[10px] font-semibold border border-primary-500/30">
+                      ACTIVE
                     </span>
                   </div>
                   <p className="text-[11px] text-white/70 leading-relaxed">
-                    Trước đây, bộ nén ảnh đầu vào giới hạn ở mức 480px khiến các tính năng như <strong className="text-white">Virtual Wardrobe</strong>, <strong className="text-white">Expression Sculptor</strong> và <strong className="text-white">Inpainting</strong> cho ra kết quả mờ hoặc vỡ nét. Hệ thống hiện đã nâng cấp lên chuẩn <strong className="text-cyan-300">1536px – 2048px (2K)</strong> với chất lượng nén 92%+, bảo toàn trọn vẹn chi tiết sợi vải, chân tóc và vân da quang học!
+                    Hệ thống xử lý đầu vào Studio vận hành ở chuẩn <strong className="text-primary-300">1536px – 2048px (2K)</strong> với chất lượng nén 92%+, bảo toàn trọn vẹn chi tiết sợi vải, chân tóc và vân da quang học cho Virtual Wardrobe, Expression Sculptor và Inpainting.
                   </p>
                 </div>
               </div>
@@ -1667,10 +1660,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2">
-                    <span>📐</span>
+                    <span className="font-mono text-[10px] text-primary-400">01</span>
                     <span>Độ Phân Giải Tối Đa Studio (Max Dimension):</span>
                   </label>
-                  <span className="text-xs font-mono text-cyan-400 font-bold">
+                  <span className="text-xs font-mono text-primary-300 font-bold">
                     {studioConfig.maxDimension}px
                   </span>
                 </div>
@@ -1680,16 +1673,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       key={opt.value}
                       type="button"
                       onClick={() => setStudioConfig(prev => ({ ...prev, maxDimension: opt.value }))}
-                      className={`p-3 rounded-2xl border text-left transition-all flex flex-col justify-between gap-1.5 ${
+                      className={`p-3 rounded-xl border text-left transition-colors flex flex-col justify-between gap-1.5 ${
                         studioConfig.maxDimension === opt.value
-                          ? 'bg-cyan-500/20 border-cyan-400 text-white shadow-lg shadow-cyan-500/10'
+                          ? 'bg-primary-500/15 border-primary-400/60 text-white'
                           : 'bg-white/5 border-white/10 hover:bg-white/10 text-white/60'
                       }`}
                     >
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-bold text-white">{opt.label}</span>
                         {studioConfig.maxDimension === opt.value && (
-                          <span className="w-2 h-2 rounded-full bg-cyan-400"></span>
+                          <span className="w-2 h-2 rounded-full bg-primary-400"></span>
                         )}
                       </div>
                       <p className="text-[10px] text-white/50 leading-relaxed">
@@ -1703,7 +1696,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               {/* 2. Studio Image Generation Model */}
               <div className="space-y-3">
                 <label className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2">
-                  <span>🎨</span>
+                  <span className="font-mono text-[10px] text-primary-400">02</span>
                   <span>Mô Hình Sinh Ảnh & Studio Edit:</span>
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -1712,16 +1705,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       key={model.id}
                       type="button"
                       onClick={() => setStudioConfig(prev => ({ ...prev, studioModel: model.id }))}
-                      className={`p-3 rounded-2xl border text-left transition-all flex flex-col justify-between gap-1.5 ${
+                      className={`p-3 rounded-xl border text-left transition-colors flex flex-col justify-between gap-1.5 ${
                         studioConfig.studioModel === model.id
-                          ? 'bg-purple-500/20 border-purple-400 text-white shadow-lg shadow-purple-500/10'
+                          ? 'bg-primary-500/15 border-primary-400/60 text-white'
                           : 'bg-white/5 border-white/10 hover:bg-white/10 text-white/60'
                       }`}
                     >
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-bold text-white">{model.label}</span>
                         {studioConfig.studioModel === model.id && (
-                          <span className="text-[10px] font-mono text-purple-300 bg-purple-500/30 px-2 py-0.5 rounded-full border border-purple-400/40">
+                          <span className="text-[10px] font-mono text-primary-300 bg-primary-500/20 px-2 py-0.5 rounded border border-primary-500/35">
                             Đang dùng
                           </span>
                         )}
@@ -1737,7 +1730,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               {/* 3. Analysis & Multimodal Vision Model */}
               <div className="space-y-3">
                 <label className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2">
-                  <span>🧠</span>
+                  <span className="font-mono text-[10px] text-primary-400">03</span>
                   <span>Mô Hình Phân Tích Đa Phương Thức & Tư Duy:</span>
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
@@ -1746,16 +1739,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       key={model.id}
                       type="button"
                       onClick={() => setStudioConfig(prev => ({ ...prev, analysisModel: model.id }))}
-                      className={`p-3 rounded-2xl border text-left transition-all flex flex-col justify-between gap-1.5 ${
+                      className={`p-3 rounded-xl border text-left transition-colors flex flex-col justify-between gap-1.5 ${
                         studioConfig.analysisModel === model.id
-                          ? 'bg-emerald-500/20 border-emerald-400 text-white shadow-lg shadow-emerald-500/10'
+                          ? 'bg-primary-500/15 border-primary-400/60 text-white'
                           : 'bg-white/5 border-white/10 hover:bg-white/10 text-white/60'
                       }`}
                     >
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-bold text-white">{model.label}</span>
                         {studioConfig.analysisModel === model.id && (
-                          <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
+                          <span className="w-2 h-2 rounded-full bg-primary-400"></span>
                         )}
                       </div>
                       <p className="text-[10px] text-white/50 leading-relaxed">
@@ -1767,10 +1760,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
 
               {/* 4. JPEG Quality Slider */}
-              <div className="p-3.5 rounded-2xl bg-slate-950/60 border border-white/10 flex flex-col gap-2">
+              <div className="p-3.5 rounded-xl bg-slate-950/60 border border-white/10 flex flex-col gap-2">
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-semibold text-white/80">Chất lượng nén ảnh Studio (JPEG Quality):</span>
-                  <span className="font-mono text-purple-400 font-bold">
+                  <span className="font-mono text-primary-300 font-bold">
                     {Math.round(studioConfig.jpegQuality * 100)}%
                   </span>
                 </div>
@@ -1781,7 +1774,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   step="0.02"
                   value={studioConfig.jpegQuality}
                   onChange={(e) => setStudioConfig(prev => ({ ...prev, jpegQuality: Number(e.target.value) }))}
-                  className="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-purple-400"
+                  className="w-full h-1.5 bg-white/10 rounded-lg appearance-none cursor-pointer accent-primary-500"
                 />
                 <div className="flex justify-between text-[10px] text-white/40 font-mono">
                   <span>80% (Nhanh)</span>
@@ -1794,10 +1787,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <div className="pt-4 border-t border-white/10 space-y-4">
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2">
-                    <span>✨</span>
+                    <span className="font-mono text-[10px] text-primary-400">04</span>
                     <span>Cấu Hình Siêu Phân Giải Upscale (Super-Resolution):</span>
                   </label>
-                  <span className="text-[10px] font-mono text-cyan-300 bg-cyan-500/20 px-2 py-0.5 rounded-full border border-cyan-500/30">
+                  <span className="text-[10px] font-mono text-primary-300 bg-primary-500/15 px-2 py-0.5 rounded border border-primary-500/30">
                     Pro 3 & Flash 3.1
                   </span>
                 </div>
@@ -1818,9 +1811,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         key={eng.id}
                         type="button"
                         onClick={() => setStudioConfig(prev => ({ ...prev, upscaleModel: eng.id }))}
-                        className={`p-2.5 rounded-xl border text-left transition-all flex flex-col gap-0.5 ${
+                        className={`p-2.5 rounded-xl border text-left transition-colors flex flex-col gap-0.5 ${
                           (studioConfig.upscaleModel || 'gemini-3-pro-image') === eng.id
-                            ? 'bg-cyan-500/20 border-cyan-400 text-white shadow-md shadow-cyan-500/10'
+                            ? 'bg-primary-500/15 border-primary-400/60 text-white'
                             : 'bg-white/5 border-white/10 hover:bg-white/10 text-white/60'
                         }`}
                       >
@@ -1836,23 +1829,23 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <span className="text-[11px] font-semibold text-white/80">Preset chuyên ngành mặc định:</span>
                   <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
                     {[
-                      { id: 'portrait', label: 'Chân dung & Da', icon: '👤' },
-                      { id: 'fashion', label: 'Thời trang & Vải', icon: '👗' },
-                      { id: 'cinematic', label: 'Điện ảnh & Cảnh', icon: '🎬' },
-                      { id: 'anime', label: 'Digital & Anime', icon: '🎨' },
-                      { id: 'faithful', label: 'Phục hồi trung thực', icon: '🛡️' }
+                      { id: 'portrait', label: 'Chân dung & Da', code: 'P1' },
+                      { id: 'fashion', label: 'Thời trang & Vải', code: 'P2' },
+                      { id: 'cinematic', label: 'Điện ảnh & Cảnh', code: 'P3' },
+                      { id: 'anime', label: 'Digital & Anime', code: 'P4' },
+                      { id: 'faithful', label: 'Phục hồi trung thực', code: 'P5' }
                     ].map(pst => (
                       <button
                         key={pst.id}
                         type="button"
                         onClick={() => setStudioConfig(prev => ({ ...prev, upscalePreset: pst.id as any }))}
-                        className={`p-2 rounded-xl border text-center transition-all flex flex-col items-center gap-1 ${
+                        className={`p-2 rounded-xl border text-center transition-colors flex flex-col items-center gap-1 ${
                           (studioConfig.upscalePreset || 'portrait') === pst.id
-                            ? 'bg-indigo-500/20 border-indigo-400 text-white'
+                            ? 'bg-primary-500/15 border-primary-400/60 text-white'
                             : 'bg-white/5 border-white/10 hover:bg-white/10 text-white/60'
                         }`}
                       >
-                        <span className="text-sm">{pst.icon}</span>
+                        <span className="text-[10px] font-mono text-primary-300">{pst.code}</span>
                         <span className="text-[10px] font-bold text-white leading-tight">{pst.label}</span>
                       </button>
                     ))}
@@ -1861,7 +1854,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
                 {/* Face Enhancement & Clarity Boost */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                  <label className="p-3 rounded-xl bg-slate-950/60 border border-white/10 flex items-center justify-between cursor-pointer hover:border-white/20 transition-all">
+                  <label className="p-3 rounded-xl bg-slate-950/60 border border-white/10 flex items-center justify-between cursor-pointer hover:border-white/20 transition-colors">
                     <div className="flex flex-col">
                       <span className="text-xs font-bold text-white">Ưu tiên phục hồi khuôn mặt & mắt</span>
                       <span className="text-[9px] text-white/40">Tập trung chi tiết con ngươi, lông mi, không lệch nét mặt</span>
@@ -1870,14 +1863,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       type="checkbox"
                       checked={studioConfig.upscaleFaceEnhance ?? true}
                       onChange={(e) => setStudioConfig(prev => ({ ...prev, upscaleFaceEnhance: e.target.checked }))}
-                      className="w-4 h-4 accent-cyan-400 rounded cursor-pointer"
+                      className="w-4 h-4 accent-primary-500 rounded cursor-pointer"
                     />
                   </label>
 
                   <div className="p-3 rounded-xl bg-slate-950/60 border border-white/10 flex flex-col justify-between gap-1.5">
                     <div className="flex items-center justify-between text-xs">
                       <span className="font-semibold text-white/80">Tăng vi tương phản (Clarity):</span>
-                      <span className="font-mono text-cyan-400 font-bold">
+                      <span className="font-mono text-primary-300 font-bold">
                         {studioConfig.upscaleClarityBoost ?? 15}%
                       </span>
                     </div>
@@ -1888,7 +1881,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       step="5"
                       value={studioConfig.upscaleClarityBoost ?? 15}
                       onChange={(e) => setStudioConfig(prev => ({ ...prev, upscaleClarityBoost: Number(e.target.value) }))}
-                      className="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-cyan-400"
+                      className="w-full h-1.5 bg-white/10 rounded-lg appearance-none cursor-pointer accent-primary-500"
                     />
                   </div>
                 </div>
@@ -1902,21 +1895,21 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         <div className="px-6 py-3.5 border-t border-white/10 bg-white/[0.02] flex items-center justify-between">
           <div>
             {saveSuccess && (
-              <span className="text-xs text-emerald-400 font-semibold flex items-center gap-1">
-                <span>✓</span> Đã lưu cài đặt thành công!
+              <span className="text-xs text-primary-300 font-semibold flex items-center gap-1">
+                <span>✓</span> Đã lưu cài đặt thành công
               </span>
             )}
           </div>
           <div className="flex items-center gap-2">
             <button
               onClick={onClose}
-              className="px-4 py-2 bg-white/5 hover:bg-white/10 text-white/70 hover:text-white rounded-xl text-xs font-semibold transition-colors"
+              className="px-4 py-2 bg-white/5 hover:bg-white/10 text-white/70 hover:text-white rounded-lg text-xs font-semibold transition-colors border border-white/10"
             >
               Đóng
             </button>
             <button
               onClick={handleSaveSettings}
-              className="px-5 py-2 bg-primary-500 hover:bg-primary-600 text-white rounded-xl text-xs font-bold transition-all shadow-[0_0_15px_rgba(16,185,129,0.25)] flex items-center gap-1.5"
+              className="px-5 py-2 bg-primary-500 hover:bg-primary-400 text-[#0B0B0C] rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5"
             >
               <span>Lưu Cài Đặt</span>
             </button>

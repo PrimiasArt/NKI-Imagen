@@ -518,17 +518,20 @@ export const CharacterVaultModal: React.FC<CharacterVaultModalProps> = ({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Header */}
-        <div className="px-6 py-4 border-b border-white/10 bg-white/[0.02] flex items-center justify-between">
+        <div className="px-6 py-4 border-b border-white/10 bg-white/[0.02] flex items-center justify-between gap-3 flex-wrap">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-amber-500/20 to-purple-500/20 border border-amber-500/30 flex items-center justify-center text-xl shadow-lg">
-              👑
+            <div className="w-10 h-10 rounded-xl bg-primary-500/15 border border-primary-500/35 flex items-center justify-center text-primary-300">
+              <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+                <circle cx="12" cy="8" r="3.5" />
+                <path strokeLinecap="round" strokeLinejoin="round" d="M5.5 20a6.5 6.5 0 0113 0" />
+              </svg>
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="text-sm font-black text-white tracking-wider uppercase">
+                <h2 className="text-sm font-bold text-white tracking-wider uppercase">
                   Kho Data Nhân Vật Mẫu & Biometric Core
                 </h2>
-                <span className="text-[10px] bg-amber-500/20 text-amber-300 font-mono px-2 py-0.5 rounded-full border border-amber-500/30 font-bold">
+                <span className="text-[10px] bg-primary-500/15 text-primary-300 font-mono px-2 py-0.5 rounded border border-primary-500/30 font-semibold">
                   {personas.length} Models
                 </span>
               </div>
@@ -538,20 +541,22 @@ export const CharacterVaultModal: React.FC<CharacterVaultModalProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             {/* Cloud Sync & File Transfer Actions */}
-            <div className="flex items-center gap-1.5 bg-black/40 p-1 rounded-2xl border border-white/10 shadow-inner">
+            <div className="flex items-center gap-1 bg-[#121215] p-1 rounded-lg border border-white/10">
               <button
                 type="button"
                 onClick={handleSyncDrive}
                 disabled={isSyncingDrive}
-                className="px-2.5 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/30 text-[11px] font-bold transition-all flex items-center gap-1.5 active:scale-95 disabled:opacity-50"
+                className="px-2.5 py-1.5 rounded-md bg-[#1A1A1F] hover:bg-[#222228] text-zinc-200 border border-white/10 text-[11px] font-medium transition-colors flex items-center gap-1.5 disabled:opacity-50"
                 title={lastSyncedAtState ? `Lần đồng bộ Drive gần nhất: ${new Date(lastSyncedAtState).toLocaleString('vi-VN')}` : 'Đồng bộ toàn bộ kho mẫu và dữ liệu Biometric lên Google Drive'}
               >
                 {isSyncingDrive ? (
-                  <div className="w-3 h-3 rounded-full border border-emerald-300 border-t-transparent animate-spin" />
+                  <div className="w-3 h-3 rounded-full border border-primary-300 border-t-transparent animate-spin" />
                 ) : (
-                  <span>☁️</span>
+                  <svg className="w-3.5 h-3.5 text-primary-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z" />
+                  </svg>
                 )}
                 <span>Đồng Bộ Drive</span>
                 {lastSyncedAtState && (
@@ -562,18 +567,22 @@ export const CharacterVaultModal: React.FC<CharacterVaultModalProps> = ({
               <button
                 type="button"
                 onClick={handleExportVault}
-                className="px-2 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-white/70 hover:text-white border border-white/10 text-[11px] font-semibold transition flex items-center gap-1"
+                className="px-2.5 py-1.5 rounded-md bg-[#1A1A1F] hover:bg-[#222228] text-zinc-300 hover:text-white border border-white/10 text-[11px] font-medium transition-colors flex items-center gap-1.5"
                 title="Xuất toàn bộ data kho mẫu và số liệu biometric ra tệp JSON để chuyển sang máy khác"
               >
-                <span>📤</span>
+                <svg className="w-3.5 h-3.5 opacity-75" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5-5m0 0l5 5m-5-5v12" />
+                </svg>
                 <span className="hidden sm:inline">Xuất Data</span>
               </button>
 
               <label
-                className="cursor-pointer px-2 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-white/70 hover:text-white border border-white/10 text-[11px] font-semibold transition flex items-center gap-1"
+                className="cursor-pointer px-2.5 py-1.5 rounded-md bg-[#1A1A1F] hover:bg-[#222228] text-zinc-300 hover:text-white border border-white/10 text-[11px] font-medium transition-colors flex items-center gap-1.5"
                 title="Nạp data kho mẫu từ tệp JSON của máy khác"
               >
-                <span>📥</span>
+                <svg className="w-3.5 h-3.5 opacity-75" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V3" />
+                </svg>
                 <span className="hidden sm:inline">Nhập Data</span>
                 <input
                   type="file"
@@ -587,14 +596,14 @@ export const CharacterVaultModal: React.FC<CharacterVaultModalProps> = ({
 
             <button
               onClick={() => setIsCreatingNew(true)}
-              className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-purple-600 hover:from-amber-400 hover:to-purple-500 text-white text-xs font-bold shadow-md shadow-amber-500/20 flex items-center gap-1.5 transition-all"
+              className="px-3.5 py-1.5 rounded-lg bg-primary-500 hover:bg-primary-400 text-[#0B0B0C] text-xs font-semibold flex items-center gap-1.5 transition-colors"
             >
-              <span>➕</span>
+              <span>+</span>
               <span>Thêm Nhân Vật Mới</span>
             </button>
             <button
               onClick={onClose}
-              className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white/70 hover:text-white flex items-center justify-center transition-all border border-white/15"
+              className="w-8 h-8 rounded-lg bg-white/5 hover:bg-white/15 text-white/70 hover:text-white flex items-center justify-center transition-colors border border-white/10"
             >
               ✕
             </button>
@@ -603,9 +612,9 @@ export const CharacterVaultModal: React.FC<CharacterVaultModalProps> = ({
 
         {/* Sync Status Banner */}
         {syncStatusMessage && (
-          <div className="px-6 py-2 bg-emerald-500/15 border-b border-emerald-500/30 text-emerald-200 text-xs font-medium flex items-center justify-between animate-in fade-in">
+          <div className="px-6 py-2 bg-primary-500/12 border-b border-primary-500/30 text-primary-300 text-xs font-medium flex items-center justify-between animate-in fade-in">
             <div className="flex items-center gap-2">
-              <span>✨</span>
+              <span className="w-1.5 h-1.5 rounded-full bg-primary-400" />
               <span>{syncStatusMessage}</span>
             </div>
             <button
@@ -629,16 +638,16 @@ export const CharacterVaultModal: React.FC<CharacterVaultModalProps> = ({
                 placeholder="Tìm kiếm người mẫu..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full bg-white/5 border border-white/10 rounded-xl px-3 py-1.5 text-xs text-white placeholder-white/40 focus:outline-none focus:border-amber-400"
+                className="w-full glass-input rounded-lg px-3 py-1.5 text-xs text-white placeholder-white/40 focus:outline-none"
               />
-              <div className="flex gap-1 text-[10px] font-bold">
+              <div className="flex gap-1 text-[10px] font-semibold bg-[#121215] p-0.5 rounded-lg border border-white/[0.08]">
                 <button
                   type="button"
                   onClick={() => setGenderFilter('all')}
-                  className={`flex-1 py-1 rounded-lg border transition-all ${
+                  className={`flex-1 py-1 rounded-md border transition-colors ${
                     genderFilter === 'all'
-                      ? 'bg-white/20 text-white border-white/30'
-                      : 'bg-white/5 text-white/50 border-white/5 hover:bg-white/10'
+                      ? 'bg-[#202025] text-primary-300 border-primary-500/35'
+                      : 'text-zinc-400 border-transparent hover:text-white'
                   }`}
                 >
                   Tất cả
@@ -646,24 +655,24 @@ export const CharacterVaultModal: React.FC<CharacterVaultModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setGenderFilter('Female')}
-                  className={`flex-1 py-1 rounded-lg border transition-all ${
+                  className={`flex-1 py-1 rounded-md border transition-colors ${
                     genderFilter === 'Female'
-                      ? 'bg-rose-500/20 text-rose-300 border-rose-500/30'
-                      : 'bg-white/5 text-white/50 border-white/5 hover:bg-white/10'
+                      ? 'bg-[#202025] text-primary-300 border-primary-500/35'
+                      : 'text-zinc-400 border-transparent hover:text-white'
                   }`}
                 >
-                  👩 Nữ
+                  Nữ
                 </button>
                 <button
                   type="button"
                   onClick={() => setGenderFilter('Male')}
-                  className={`flex-1 py-1 rounded-lg border transition-all ${
+                  className={`flex-1 py-1 rounded-md border transition-colors ${
                     genderFilter === 'Male'
-                      ? 'bg-sky-500/20 text-sky-300 border-sky-500/30'
-                      : 'bg-white/5 text-white/50 border-white/5 hover:bg-white/10'
+                      ? 'bg-[#202025] text-primary-300 border-primary-500/35'
+                      : 'text-zinc-400 border-transparent hover:text-white'
                   }`}
                 >
-                  👨 Nam
+                  Nam
                 </button>
               </div>
             </div>
@@ -679,41 +688,39 @@ export const CharacterVaultModal: React.FC<CharacterVaultModalProps> = ({
                   <div
                     key={p.id}
                     onClick={() => { setSelectedPersonaId(p.id); setIsCreatingNew(false); }}
-                    className={`p-2.5 rounded-2xl border transition-all cursor-pointer flex items-center gap-3 ${
+                    className={`p-2.5 rounded-xl border transition-colors cursor-pointer flex items-center gap-3 ${
                       isSelected
-                        ? 'bg-amber-500/15 border-amber-400 text-white shadow-lg shadow-amber-500/10'
+                        ? 'bg-primary-500/15 border-primary-400/60 text-white'
                         : 'bg-white/[0.03] border-white/5 hover:bg-white/10 text-white/70'
                     }`}
                   >
                     {/* Avatar Thumbnail */}
-                    <div className="w-12 h-12 rounded-xl overflow-hidden bg-slate-800 border border-white/15 flex-shrink-0 relative">
+                    <div className="w-12 h-12 rounded-lg overflow-hidden bg-[#18181C] border border-white/15 flex-shrink-0 relative">
                       {p.avatarImage ? (
                         <img src={p.avatarImage} alt={p.name} className="w-full h-full object-cover" />
                       ) : (
-                        <div className="w-full h-full flex items-center justify-center text-lg">
-                          {p.gender === 'Female' ? '👩' : '👨'}
+                        <div className="w-full h-full flex items-center justify-center text-sm font-mono font-semibold text-primary-300">
+                          {p.name.charAt(0).toUpperCase()}
                         </div>
                       )}
                       {isLocked && (
-                        <span className="absolute top-0.5 right-0.5 w-3 h-3 bg-amber-400 rounded-full flex items-center justify-center text-[7px] text-black font-black">
-                          🔒
-                        </span>
+                        <span className="absolute top-1 right-1 w-2.5 h-2.5 bg-primary-400 rounded-full ring-2 ring-black/60" title="Đang khóa nhân vật" />
                       )}
                     </div>
 
                     {/* Meta */}
                     <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold text-white truncate">{p.name}</span>
-                        <span className="text-[9px] font-mono px-1.5 py-0.2 rounded-full bg-white/10 text-white/60">
-                          📸 {photoCount}
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-xs font-semibold text-white truncate">{p.name}</span>
+                        <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-white/10 text-white/60 flex-none">
+                          {photoCount} ảnh
                         </span>
                       </div>
                       <div className="text-[10px] text-white/50 truncate mt-0.5">
                         {p.gender} • {p.ageRange}
                       </div>
                       {p.bodyType && (
-                        <div className="text-[9px] text-amber-300/80 truncate font-mono">
+                        <div className="text-[9px] text-primary-300/85 truncate font-mono">
                           {p.bodyType}
                         </div>
                       )}
@@ -731,8 +738,8 @@ export const CharacterVaultModal: React.FC<CharacterVaultModalProps> = ({
               <div className="space-y-4 animate-in fade-in duration-200">
                 <div className="flex items-center justify-between pb-3 border-b border-white/10">
                   <div className="flex items-center gap-2">
-                    <span className="text-lg">✨</span>
-                    <h3 className="text-xs font-black text-white uppercase tracking-wider">
+                    <span className="w-2 h-2 rounded-full bg-primary-400" />
+                    <h3 className="text-xs font-bold text-white uppercase tracking-wider">
                       Thêm Nhân Vật Mẫu Mới Vào Kho Data
                     </h3>
                   </div>
@@ -746,23 +753,28 @@ export const CharacterVaultModal: React.FC<CharacterVaultModalProps> = ({
                 </div>
 
                 {/* Initial Photo Upload & AI Scan */}
-                <div className="p-4 rounded-2xl bg-white/[0.03] border border-white/10 flex flex-col sm:flex-row items-center gap-4">
-                  <div className="w-24 h-24 rounded-2xl overflow-hidden bg-slate-800 border border-white/20 flex-shrink-0 flex items-center justify-center relative">
+                <div className="p-4 rounded-xl bg-white/[0.03] border border-white/10 flex flex-col sm:flex-row items-center gap-4">
+                  <div className="w-24 h-24 rounded-xl overflow-hidden bg-[#18181C] border border-white/15 flex-shrink-0 flex items-center justify-center relative">
                     {newPersona.avatarImage ? (
                       <img src={newPersona.avatarImage} alt="preview" className="w-full h-full object-cover" />
                     ) : (
-                      <span className="text-3xl text-white/30">📸</span>
+                      <svg className="w-7 h-7 text-white/30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M3 8a2 2 0 012-2h2.2l1.3-1.5h7l1.3 1.5H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V8z" />
+                        <circle cx="12" cy="12.5" r="3.5" />
+                      </svg>
                     )}
                     {newPersona.photos && newPersona.photos.length > 1 && (
-                      <span className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded-md bg-purple-600/90 text-white font-mono text-[9px] font-bold shadow">
+                      <span className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-primary-500 text-[#0B0B0C] font-mono text-[9px] font-bold">
                         +{newPersona.photos.length}
                       </span>
                     )}
                   </div>
                   <div className="flex-1 space-y-2">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <label className="cursor-pointer px-3.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-bold text-white transition-all flex items-center gap-1.5">
-                        <span>📤</span>
+                      <label className="cursor-pointer px-3.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-semibold text-white transition-colors flex items-center gap-1.5">
+                        <svg className="w-3.5 h-3.5 opacity-80" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5-5m0 0l5 5m-5-5v12" />
+                        </svg>
                         <span>{newPersona.photos && newPersona.photos.length > 0 ? 'Thêm / Đổi Ảnh (Chọn nhiều ảnh)' : 'Tải Ảnh Mẫu (Chọn 1 hoặc nhiều ảnh)'}</span>
                         <input
                           type="file"
@@ -802,16 +814,19 @@ export const CharacterVaultModal: React.FC<CharacterVaultModalProps> = ({
                           type="button"
                           onClick={() => triggerAiAnalysis(newPersona.photos!)}
                           disabled={isAnalyzingAi}
-                          className="px-3.5 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold transition flex items-center gap-1.5 shadow-md shadow-purple-600/20 disabled:opacity-50"
+                          className="px-3.5 py-1.5 rounded-lg bg-primary-500/15 hover:bg-primary-500/25 border border-primary-500/35 text-primary-300 text-xs font-semibold transition-colors flex items-center gap-1.5 disabled:opacity-50"
                         >
                           {isAnalyzingAi ? (
                             <>
-                              <div className="w-3 h-3 rounded-full border-2 border-white border-t-transparent animate-spin" />
+                              <div className="w-3 h-3 rounded-full border-2 border-primary-300 border-t-transparent animate-spin" />
                               <span>AI đang đúc kết đa ảnh ({newPersona.photos.length} ảnh)...</span>
                             </>
                           ) : (
                             <>
-                              <span>🧬</span>
+                              <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+                                <circle cx="12" cy="12" r="9" />
+                                <circle cx="12" cy="12" r="3" />
+                              </svg>
                               <span>{newPersona.photos.length > 1 ? `Đúc Kết Biometric Đa Ảnh (${newPersona.photos.length} ảnh)` : 'AI Quét Diện Mạo'}</span>
                             </>
                           )}
@@ -819,7 +834,7 @@ export const CharacterVaultModal: React.FC<CharacterVaultModalProps> = ({
                       )}
                     </div>
                     <p className="text-[11px] text-white/50">
-                      💡 Mẹo: Tải lên từ 2-5 ảnh chân dung ở nhiều góc độ (chính diện, góc nghiêng, ánh sáng khác nhau) để AI đúc kết nhân trắc học chuẩn xác nhất!
+                      Gợi ý: Tải lên từ 2–5 ảnh chân dung ở nhiều góc độ (chính diện, góc nghiêng, ánh sáng khác nhau) để AI đúc kết nhân trắc học chuẩn xác nhất.
                     </p>
 
                     {/* Mini photo thumbnails preview */}
@@ -949,7 +964,7 @@ export const CharacterVaultModal: React.FC<CharacterVaultModalProps> = ({
                   <button
                     type="button"
                     onClick={handleSaveNewPersona}
-                    className="px-5 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-purple-600 hover:from-amber-400 hover:to-purple-500 text-white text-xs font-bold shadow-lg shadow-amber-500/25"
+                    className="px-5 py-2 rounded-lg bg-primary-500 hover:bg-primary-400 text-[#0B0B0C] text-xs font-semibold"
                   >
                     Lưu Vào Kho Data
                   </button>
@@ -959,25 +974,25 @@ export const CharacterVaultModal: React.FC<CharacterVaultModalProps> = ({
               /* SELECTED PERSONA DOSSIER & ALBUM */
               <div className="space-y-5 animate-in fade-in duration-200">
                 {/* Profile Header */}
-                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-4 rounded-3xl bg-white/[0.03] border border-white/10">
+                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-4 rounded-xl bg-white/[0.03] border border-white/10">
                   <div className="flex items-center gap-4">
-                    <div className="w-16 h-16 rounded-2xl overflow-hidden bg-slate-800 border-2 border-amber-400/40 shadow-xl flex-shrink-0">
+                    <div className="w-16 h-16 rounded-xl overflow-hidden bg-[#18181C] border border-primary-500/40 flex-shrink-0">
                       {selectedPersona.avatarImage ? (
                         <img src={selectedPersona.avatarImage} alt={selectedPersona.name} className="w-full h-full object-cover" />
                       ) : (
-                        <div className="w-full h-full flex items-center justify-center text-2xl">
-                          {selectedPersona.gender === 'Female' ? '👩' : '👨'}
+                        <div className="w-full h-full flex items-center justify-center text-xl font-mono font-semibold text-primary-300">
+                          {selectedPersona.name.charAt(0).toUpperCase()}
                         </div>
                       )}
                     </div>
                     <div>
-                      <div className="flex items-center gap-2">
-                        <h3 className="text-base font-black text-white">{selectedPersona.name}</h3>
-                        <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h3 className="text-base font-bold text-white">{selectedPersona.name}</h3>
+                        <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-primary-500/15 text-primary-300 border border-primary-500/30">
                           {selectedPersona.gender} • {selectedPersona.ageRange}
                         </span>
                       </div>
-                      <p className="text-xs text-amber-200/80 font-medium mt-0.5">
+                      <p className="text-xs text-primary-300/85 font-medium mt-0.5">
                         {selectedPersona.bodyType || 'Vóc dáng chuẩn người mẫu'}
                       </p>
                     </div>
@@ -989,9 +1004,12 @@ export const CharacterVaultModal: React.FC<CharacterVaultModalProps> = ({
                       <button
                         type="button"
                         onClick={() => handleSelectCore()}
-                        className="px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 text-white text-xs font-black shadow-lg shadow-cyan-500/20 flex items-center gap-1.5 transition-all active:scale-95"
+                        className="px-4 py-2 rounded-lg bg-primary-500 hover:bg-primary-400 text-[#0B0B0C] text-xs font-semibold flex items-center gap-1.5 transition-colors"
                       >
-                        <span>🎯</span>
+                        <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+                          <circle cx="12" cy="12" r="9" />
+                          <circle cx="12" cy="12" r="3" />
+                        </svg>
                         <span>Chọn Làm Biometric Core</span>
                       </button>
                     )}
@@ -999,17 +1017,19 @@ export const CharacterVaultModal: React.FC<CharacterVaultModalProps> = ({
                       <button
                         type="button"
                         onClick={handleStartEditing}
-                        className="px-3 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/30 text-xs font-bold transition flex items-center gap-1.5 shadow-sm active:scale-95"
+                        className="px-3 py-2 rounded-lg bg-[#1A1A1F] hover:bg-[#222228] text-zinc-200 border border-white/10 text-xs font-medium transition-colors flex items-center gap-1.5"
                         title="Chỉnh sửa thông tin và diện mạo model"
                       >
-                        <span>✏️</span>
+                        <svg className="w-3.5 h-3.5 opacity-80" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                        </svg>
                         <span>Chỉnh Sửa</span>
                       </button>
                     ) : (
                       <button
                         type="button"
                         onClick={() => setIsEditingSelected(false)}
-                        className="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white/70 text-xs font-bold transition"
+                        className="px-3 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-white/70 text-xs font-medium transition-colors"
                       >
                         ✕ Hủy Sửa
                       </button>
@@ -1017,32 +1037,38 @@ export const CharacterVaultModal: React.FC<CharacterVaultModalProps> = ({
                     <button
                       type="button"
                       onClick={() => handleToggleActiveLock(selectedPersona)}
-                      className={`px-3 py-2 rounded-xl border text-xs font-bold transition-all flex items-center gap-1.5 ${
+                      className={`px-3 py-2 rounded-lg border text-xs font-medium transition-colors flex items-center gap-1.5 ${
                         activePersonaId === selectedPersona.id
-                          ? 'bg-amber-500/25 border-amber-400 text-amber-300 shadow-md shadow-amber-500/20'
-                          : 'bg-white/5 border-white/10 hover:bg-white/10 text-white/70'
+                          ? 'bg-primary-500/20 border-primary-400/60 text-primary-300'
+                          : 'bg-[#1A1A1F] border-white/10 hover:bg-[#222228] text-zinc-300'
                       }`}
                     >
-                      <span>{activePersonaId === selectedPersona.id ? '🔒 Đang Khóa' : '🔓 Khóa Nhân Vật'}</span>
+                      <svg className="w-3.5 h-3.5 opacity-85" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+                        <rect x="4" y="11" width="16" height="10" rx="2" />
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M8 11V7a4 4 0 018 0v4" />
+                      </svg>
+                      <span>{activePersonaId === selectedPersona.id ? 'Đang Khóa' : 'Khóa Nhân Vật'}</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => handleDeletePersona(selectedPersona.id)}
-                      className="p-2 rounded-xl bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 text-red-400 hover:text-red-300 transition-colors"
+                      className="p-2 rounded-lg bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 text-red-400 hover:text-red-300 transition-colors"
                       title="Xóa model này"
                     >
-                      🗑️
+                      <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                      </svg>
                     </button>
                   </div>
                 </div>
 
                 {/* EDIT MODE FORM VS DISPLAY DOSSIER */}
                 {isEditingSelected ? (
-                  <div className="p-4 rounded-3xl bg-slate-950/80 border border-amber-500/30 space-y-4 animate-in fade-in duration-200">
+                  <div className="p-4 rounded-xl bg-slate-950/80 border border-primary-500/30 space-y-4 animate-in fade-in duration-200">
                     <div className="flex items-center justify-between pb-2 border-b border-white/10">
                       <div className="flex items-center gap-2">
-                        <span className="text-sm">✏️</span>
-                        <h4 className="text-xs font-black text-amber-300 uppercase tracking-wider">
+                        <span className="w-2 h-2 rounded-full bg-primary-400" />
+                        <h4 className="text-xs font-bold text-primary-300 uppercase tracking-wider">
                           Chỉnh Sửa Thông Tin Model: {selectedPersona.name}
                         </h4>
                       </div>
@@ -1051,16 +1077,19 @@ export const CharacterVaultModal: React.FC<CharacterVaultModalProps> = ({
                           type="button"
                           onClick={handleTriggerEditAiAnalysis}
                           disabled={isAnalyzingEditAi}
-                          className="px-3 py-1 rounded-xl bg-purple-600/30 hover:bg-purple-600/50 border border-purple-500/40 text-purple-200 text-[11px] font-bold transition flex items-center gap-1.5 disabled:opacity-50"
+                          className="px-3 py-1 rounded-lg bg-primary-500/15 hover:bg-primary-500/25 border border-primary-500/35 text-primary-300 text-[11px] font-semibold transition-colors flex items-center gap-1.5 disabled:opacity-50"
                         >
                           {isAnalyzingEditAi ? (
                             <>
-                              <div className="w-2.5 h-2.5 rounded-full border-2 border-white border-t-transparent animate-spin" />
+                              <div className="w-2.5 h-2.5 rounded-full border-2 border-primary-300 border-t-transparent animate-spin" />
                               <span>AI đang phân tích...</span>
                             </>
                           ) : (
                             <>
-                              <span>🔍</span>
+                              <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+                                <circle cx="12" cy="12" r="9" />
+                                <circle cx="12" cy="12" r="3" />
+                              </svg>
                               <span>AI Quét Lại Diện Mạo</span>
                             </>
                           )}
@@ -1182,7 +1211,7 @@ export const CharacterVaultModal: React.FC<CharacterVaultModalProps> = ({
                       <button
                         type="button"
                         onClick={handleSaveEdit}
-                        className="px-5 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-purple-600 hover:from-amber-400 hover:to-purple-500 text-white text-xs font-bold shadow-lg shadow-amber-500/25 flex items-center gap-1.5"
+                        className="px-5 py-2 rounded-lg bg-primary-500 hover:bg-primary-400 text-[#0B0B0C] text-xs font-semibold flex items-center gap-1.5"
                       >
                         <span>✓</span>
                         <span>Lưu Thay Đổi</span>
@@ -1192,7 +1221,7 @@ export const CharacterVaultModal: React.FC<CharacterVaultModalProps> = ({
                 ) : (
                   /* Traits Cards Grid */
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                    <div className="p-3 rounded-2xl bg-slate-950/60 border border-white/10 space-y-1">
+                    <div className="p-3 rounded-xl bg-slate-950/60 border border-white/10 space-y-1">
                       <span className="text-[10px] font-bold text-white/40 uppercase tracking-wider block">
                         Đặc điểm khuôn mặt
                       </span>
@@ -1201,7 +1230,7 @@ export const CharacterVaultModal: React.FC<CharacterVaultModalProps> = ({
                       </p>
                     </div>
 
-                    <div className="p-3 rounded-2xl bg-slate-950/60 border border-white/10 space-y-1">
+                    <div className="p-3 rounded-xl bg-slate-950/60 border border-white/10 space-y-1">
                       <span className="text-[10px] font-bold text-white/40 uppercase tracking-wider block">
                         Kiểu tóc & Màu tóc
                       </span>
@@ -1210,7 +1239,7 @@ export const CharacterVaultModal: React.FC<CharacterVaultModalProps> = ({
                       </p>
                     </div>
 
-                    <div className="p-3 rounded-2xl bg-slate-950/60 border border-white/10 space-y-1">
+                    <div className="p-3 rounded-xl bg-slate-950/60 border border-white/10 space-y-1">
                       <span className="text-[10px] font-bold text-white/40 uppercase tracking-wider block">
                         Trang phục đặc trưng
                       </span>
@@ -1219,36 +1248,39 @@ export const CharacterVaultModal: React.FC<CharacterVaultModalProps> = ({
                       </p>
                     </div>
 
-                    <div className="p-3 rounded-2xl bg-slate-950/60 border border-white/10 space-y-1">
+                    <div className="p-3 rounded-xl bg-slate-950/60 border border-white/10 space-y-1">
                       <span className="text-[10px] font-bold text-white/40 uppercase tracking-wider block">
                         Bảng màu chủ đạo
                       </span>
-                      <p className="text-amber-200/80 leading-relaxed font-mono">
+                      <p className="text-primary-300 leading-relaxed font-mono">
                         {selectedPersona.colorPalette}
                       </p>
                     </div>
                   </div>
                 )}
 
-                {/* 🧬 Multi-Photo Biometric Ground-Truth Consensus Panel */}
-                <div className="p-4 rounded-3xl bg-gradient-to-br from-purple-950/40 via-black/40 to-slate-900/60 border border-purple-500/30 space-y-3 shadow-xl backdrop-blur-md">
+                {/* Multi-Photo Biometric Ground-Truth Consensus Panel */}
+                <div className="p-4 rounded-xl bg-[#131316] border border-white/10 space-y-3">
                   <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-2.5 border-b border-white/10">
                     <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-xl bg-purple-500/20 border border-purple-500/30 flex items-center justify-center text-sm shadow-inner">
-                        🧬
+                      <div className="w-8 h-8 rounded-lg bg-primary-500/15 border border-primary-500/30 flex items-center justify-center text-primary-300 flex-shrink-0">
+                        <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+                          <circle cx="12" cy="12" r="9" />
+                          <path strokeLinecap="round" d="M12 3v3m0 12v3M3 12h3m12 0h3" />
+                        </svg>
                       </div>
                       <div>
                         <div className="flex items-center gap-2 flex-wrap">
-                          <h4 className="text-xs font-black text-white uppercase tracking-wider">
+                          <h4 className="text-xs font-bold text-white uppercase tracking-wider">
                             Số Liệu Nhân Trắc Học Đa Ảnh (Biometric Consensus)
                           </h4>
                           {selectedPersona.biometricProfile ? (
-                            <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[9px] font-mono font-bold flex items-center gap-1">
+                            <span className="px-2 py-0.5 rounded bg-primary-500/15 text-primary-300 border border-primary-500/30 text-[9px] font-mono font-semibold flex items-center gap-1">
                               <span>✓ Đúc kết từ {selectedPersona.biometricAnalysisCount || selectedPersona.photos?.length || 1} ảnh</span>
-                              <span className="text-emerald-400">({Math.round((selectedPersona.biometricConfidence || 0.95) * 100)}% Tin Cậy)</span>
+                              <span>({Math.round((selectedPersona.biometricConfidence || 0.95) * 100)}% Tin Cậy)</span>
                             </span>
                           ) : (
-                            <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[9px] font-bold">
+                            <span className="px-2 py-0.5 rounded bg-white/5 text-zinc-400 border border-white/10 text-[9px] font-mono">
                               Chưa đúc kết đa ảnh
                             </span>
                           )}
@@ -1265,17 +1297,17 @@ export const CharacterVaultModal: React.FC<CharacterVaultModalProps> = ({
                       type="button"
                       onClick={() => handleSynthesizeMultiPhoto()}
                       disabled={isSynthesizingBiometrics || (selectedPersona.photos?.length || 0) === 0}
-                      className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white text-xs font-bold shadow-md shadow-purple-500/25 flex items-center gap-1.5 transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed flex-shrink-0"
+                      className="px-3.5 py-1.5 rounded-lg bg-[#1C1C22] hover:bg-[#24242C] border border-primary-500/40 text-primary-300 text-xs font-semibold flex items-center gap-1.5 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex-shrink-0"
                       title="AI sẽ quét và đối soát toàn bộ ảnh trong album của người mẫu này để trích xuất số liệu chuẩn xác nhất"
                     >
                       {isSynthesizingBiometrics ? (
                         <>
-                          <div className="w-3.5 h-3.5 rounded-full border-2 border-white border-t-transparent animate-spin" />
+                          <div className="w-3.5 h-3.5 rounded-full border-2 border-primary-300 border-t-transparent animate-spin" />
                           <span>{synthesizeStatusText || 'Đang đúc kết...'}</span>
                         </>
                       ) : (
                         <>
-                          <span>⚡</span>
+                          <span>↺</span>
                           <span>{selectedPersona.biometricProfile ? `Đúc Kết Lại (${selectedPersona.photos?.length || 0} ảnh)` : `Đúc Kết Biometric Đa Ảnh (${selectedPersona.photos?.length || 0} ảnh)`}</span>
                         </>
                       )}
@@ -1285,40 +1317,40 @@ export const CharacterVaultModal: React.FC<CharacterVaultModalProps> = ({
                   {selectedPersona.biometricProfile ? (
                     <div className="space-y-2.5 text-xs animate-in fade-in duration-200">
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                        <div className="p-3 rounded-2xl bg-black/50 border border-white/5 space-y-1">
+                        <div className="p-3 rounded-lg bg-black/40 border border-white/5 space-y-1">
                           <span className="text-[9.5px] font-bold text-white/40 uppercase tracking-wider block">Khuôn Mặt & Xương Hàm</span>
                           <p className="text-white/95 font-semibold text-xs">{selectedPersona.biometricProfile.faceShape}</p>
                           <p className="text-white/60 text-[11px] leading-snug">{selectedPersona.biometricProfile.jawline}</p>
                         </div>
 
-                        <div className="p-3 rounded-2xl bg-black/50 border border-white/5 space-y-1">
+                        <div className="p-3 rounded-lg bg-black/40 border border-white/5 space-y-1">
                           <span className="text-[9.5px] font-bold text-white/40 uppercase tracking-wider block">Mắt, Lông Mày & Mũi</span>
                           <p className="text-white/95 font-semibold text-xs">{selectedPersona.biometricProfile.eyes.shape} • {selectedPersona.biometricProfile.eyes.color}</p>
                           <p className="text-white/60 text-[11px] leading-snug">{selectedPersona.biometricProfile.nose}</p>
                         </div>
 
-                        <div className="p-3 rounded-2xl bg-black/50 border border-white/5 space-y-1">
+                        <div className="p-3 rounded-lg bg-black/40 border border-white/5 space-y-1">
                           <span className="text-[9.5px] font-bold text-white/40 uppercase tracking-wider block">Môi, Tóc & Sắc Tố Da</span>
                           <p className="text-white/95 font-semibold text-xs">{selectedPersona.biometricProfile.lips}</p>
-                          <p className="text-amber-300/80 text-[11px] font-mono leading-snug">Undertone: {selectedPersona.biometricProfile.undertone}</p>
+                          <p className="text-primary-300 text-[11px] font-mono leading-snug">Undertone: {selectedPersona.biometricProfile.undertone}</p>
                         </div>
                       </div>
 
                       {/* Diffusion Prompt Conditioning Descriptor */}
-                      <div className="p-3 rounded-2xl bg-black/60 border border-purple-500/20 text-[11px] text-white/75 space-y-1">
+                      <div className="p-3 rounded-lg bg-black/40 border border-white/10 text-[11px] text-white/75 space-y-1">
                         <div className="flex items-center justify-between">
-                          <span className="text-purple-300 font-bold uppercase tracking-wider text-[9.5px]">Chỉ Thị Biometric Diffusion Anchor:</span>
+                          <span className="text-primary-300 font-bold uppercase tracking-wider text-[9.5px]">Chỉ Thị Biometric Diffusion Anchor:</span>
                           <span className="text-[9px] text-white/40 font-mono">Đồng bộ mọi máy qua Drive / JSON</span>
                         </div>
-                        <p className="font-mono text-purple-100/90 leading-relaxed text-[10.5px]">
+                        <p className="font-mono text-white/80 leading-relaxed text-[10.5px]">
                           {selectedPersona.biometricProfile.summaryDescriptor}
                         </p>
                       </div>
                     </div>
                   ) : (
-                    <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-200/90 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                    <div className="p-3.5 rounded-lg bg-primary-500/10 border border-primary-500/25 text-xs text-white/80 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                       <div className="flex items-center gap-2">
-                        <span className="text-lg">💡</span>
+                        <span className="w-1.5 h-1.5 rounded-full bg-primary-400 flex-none" />
                         <span>Người mẫu này chưa có số liệu nhân trắc học đúc kết đa ảnh. Hãy nhấn <b>"Đúc Kết Biometric Đa Ảnh"</b> để AI tổng hợp từ tất cả góc chụp ({selectedPersona.photos?.length || 0} ảnh) thành bộ thông số chuẩn xác nhất.</span>
                       </div>
                     </div>
@@ -1327,8 +1359,8 @@ export const CharacterVaultModal: React.FC<CharacterVaultModalProps> = ({
 
                 {/* Photo Gallery (Kho Ảnh Của Model) */}
                 <div 
-                  className={`space-y-3 pt-2 rounded-2xl transition-all ${
-                    isDraggingPhotos ? 'p-3 bg-purple-500/10 border-2 border-dashed border-purple-400' : ''
+                  className={`space-y-3 pt-2 rounded-xl transition-all ${
+                    isDraggingPhotos ? 'p-3 bg-primary-500/10 border-2 border-dashed border-primary-400' : ''
                   }`}
                   onDragOver={(e) => { e.preventDefault(); setIsDraggingPhotos(true); }}
                   onDragLeave={() => setIsDraggingPhotos(false)}
@@ -1336,8 +1368,8 @@ export const CharacterVaultModal: React.FC<CharacterVaultModalProps> = ({
                 >
                   <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <span className="text-sm">📸</span>
-                      <h4 className="text-xs font-black text-white uppercase tracking-wider">
+                      <span className="w-1.5 h-1.5 rounded-full bg-primary-400" />
+                      <h4 className="text-xs font-bold text-white uppercase tracking-wider">
                         Album Ảnh Của Model ({selectedPersona.photos?.length || 0} ảnh)
                       </h4>
                       <span className="text-[10px] text-white/40 hidden sm:inline">
@@ -1345,19 +1377,19 @@ export const CharacterVaultModal: React.FC<CharacterVaultModalProps> = ({
                       </span>
                     </div>
 
-                    <label className={`cursor-pointer px-3 py-1.5 rounded-xl border text-xs font-bold transition flex items-center gap-1.5 shadow-sm ${
+                    <label className={`cursor-pointer px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors flex items-center gap-1.5 ${
                       isUploadingPhotos
-                        ? 'bg-purple-600/30 text-purple-300 border-purple-500/30 cursor-not-allowed opacity-60'
-                        : 'bg-purple-500/20 hover:bg-purple-500/30 border-purple-500/30 text-purple-200'
+                        ? 'bg-white/5 text-white/50 border-white/10 cursor-not-allowed opacity-60'
+                        : 'bg-[#1A1A1F] hover:bg-[#222228] border-white/10 text-zinc-200'
                     }`}>
                       {isUploadingPhotos ? (
                         <>
-                          <div className="w-3 h-3 rounded-full border-2 border-white border-t-transparent animate-spin" />
+                          <div className="w-3 h-3 rounded-full border-2 border-primary-300 border-t-transparent animate-spin" />
                           <span>{uploadStatusText || 'Đang xử lý...'}</span>
                         </>
                       ) : (
                         <>
-                          <span>➕</span>
+                          <span>+</span>
                           <span>Thêm Ảnh Vào Album</span>
                           <input
                             type="file"
@@ -1375,8 +1407,8 @@ export const CharacterVaultModal: React.FC<CharacterVaultModalProps> = ({
 
                   {/* Uploading Status Banner */}
                   {isUploadingPhotos && (
-                    <div className="p-2.5 rounded-xl bg-purple-500/15 border border-purple-500/30 flex items-center gap-2 text-xs text-purple-200 animate-pulse">
-                      <div className="w-3.5 h-3.5 rounded-full border-2 border-purple-300 border-t-transparent animate-spin flex-shrink-0" />
+                    <div className="p-2.5 rounded-lg bg-primary-500/15 border border-primary-500/30 flex items-center gap-2 text-xs text-primary-300">
+                      <div className="w-3.5 h-3.5 rounded-full border-2 border-primary-300 border-t-transparent animate-spin flex-shrink-0" />
                       <span>{uploadStatusText}</span>
                     </div>
                   )}
@@ -1389,25 +1421,25 @@ export const CharacterVaultModal: React.FC<CharacterVaultModalProps> = ({
                         return (
                           <div
                             key={idx}
-                            className="group relative aspect-[3/4] rounded-2xl overflow-hidden border border-white/15 bg-black/40 shadow-md hover:border-amber-400 transition-all"
+                            className="group relative aspect-[3/4] rounded-xl overflow-hidden border border-white/15 bg-black/40 hover:border-primary-400 transition-colors"
                           >
                             <img src={photo} alt={`model-${idx}`} className="w-full h-full object-cover" />
                             
                             {isAvatar && (
-                              <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-amber-500 text-black font-black text-[9px] shadow-lg">
+                              <span className="absolute top-2 left-2 px-2 py-0.5 rounded bg-primary-500 text-[#0B0B0C] font-mono font-bold text-[9px]">
                                 AVATAR
                               </span>
                             )}
 
                             {/* Hover Actions Overlay */}
-                            <div className="absolute inset-0 bg-black/70 backdrop-blur-sm opacity-0 group-hover:opacity-100 transition-opacity flex flex-col justify-end p-2.5 gap-1.5">
+                            <div className="leica-darkroom-keep absolute inset-0 bg-black/75 backdrop-blur-sm opacity-0 group-hover:opacity-100 transition-opacity flex flex-col justify-end p-2.5 gap-1.5">
                               {onSelectAsBiometricCore && (
                                 <button
                                   type="button"
                                   onClick={() => handleSelectCore(photo)}
-                                  className="w-full py-1.5 px-2 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-white font-bold text-[10px] transition-colors"
+                                  className="w-full py-1.5 px-2 rounded-md bg-primary-500 hover:bg-primary-400 text-[#0B0B0C] font-semibold text-[10px] transition-colors"
                                 >
-                                  🎯 Dùng Làm Core
+                                  Dùng Làm Core
                                 </button>
                               )}
                               {!isAvatar && (
@@ -1417,9 +1449,9 @@ export const CharacterVaultModal: React.FC<CharacterVaultModalProps> = ({
                                     setPersonaAvatarPhoto(selectedPersona.id, photo);
                                     setPersonas(getCharacterPersonas());
                                   }}
-                                  className="w-full py-1 px-2 rounded-lg bg-white/20 hover:bg-white/30 text-white font-semibold text-[10px] transition-colors"
+                                  className="w-full py-1 px-2 rounded-md bg-white/15 hover:bg-white/25 text-white font-medium text-[10px] transition-colors"
                                 >
-                                  ⭐ Đặt Làm Avatar
+                                  Đặt Làm Avatar
                                 </button>
                               )}
                               <button
@@ -1428,17 +1460,16 @@ export const CharacterVaultModal: React.FC<CharacterVaultModalProps> = ({
                                   removePhotoFromPersona(selectedPersona.id, idx);
                                   setPersonas(getCharacterPersonas());
                                 }}
-                                className="w-full py-1 px-2 rounded-lg bg-red-500/30 hover:bg-red-500/50 text-red-200 font-semibold text-[10px] transition-colors"
+                                className="w-full py-1 px-2 rounded-md bg-red-500/30 hover:bg-red-500/50 text-red-200 font-medium text-[10px] transition-colors"
                               >
-                                🗑️ Xóa Ảnh
+                                Xóa Ảnh
                               </button>
                             </div>
                           </div>
                         );
                       })
                     ) : (
-                      <div className="col-span-full p-8 rounded-2xl bg-white/[0.02] border border-dashed border-white/15 text-center space-y-2">
-                        <span className="text-3xl text-white/20">📷</span>
+                      <div className="col-span-full p-8 rounded-xl bg-white/[0.02] border border-dashed border-white/15 text-center space-y-2">
                         <p className="text-xs text-white/50">Model này chưa có ảnh trong album.</p>
                         <p className="text-[11px] text-white/30">Kéo thả ảnh vào đây hoặc bấm "Thêm Ảnh Vào Album" ở góc phải để thêm ảnh.</p>
                       </div>

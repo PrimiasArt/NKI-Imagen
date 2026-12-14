@@ -352,11 +352,11 @@ export const JsonPromptEditor: React.FC<JsonPromptEditorProps> = ({
                       onClick={() => handleApplyHistory(idx)}
                       className={`w-full text-left p-2 rounded-xl transition-all border flex items-start gap-2 ${
                         activeHistoryIndex === idx 
-                          ? 'bg-amber-500/20 border-amber-500/40 text-white' 
+                          ? 'bg-primary-500/15 border-primary-500/40 text-white' 
                           : 'bg-white/[0.02] border-transparent hover:bg-white/5 text-white/80'
                       }`}
                     >
-                      <span className="text-[9px] font-black px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 flex-none mt-0.5">
+                      <span className="text-[9px] font-mono font-semibold px-1.5 py-0.5 rounded bg-primary-500/15 text-primary-300 border border-primary-500/30 flex-none mt-0.5">
                         #{idx + 1}
                       </span>
                       <div className="min-w-0 flex-1">
@@ -383,23 +383,21 @@ export const JsonPromptEditor: React.FC<JsonPromptEditorProps> = ({
 
       {/* History Flash Notification Notice */}
       {historyNotice && (
-        <div className="p-2 bg-amber-500/20 border border-amber-400/40 rounded-xl text-[10px] font-bold text-amber-200 flex items-center justify-between animate-in fade-in slide-in-from-top-1 duration-200">
+        <div className="p-2 bg-primary-500/15 border border-primary-500/35 rounded-lg text-[10px] font-semibold text-primary-300 flex items-center justify-between animate-in fade-in slide-in-from-top-1 duration-200">
           <div className="flex items-center gap-2">
-            <span>✨</span>
+            <span className="w-1.5 h-1.5 rounded-full bg-primary-400" />
             <span>{historyNotice}</span>
           </div>
-          <span className="text-[9px] text-amber-300/80 font-mono">Đã khôi phục</span>
+          <span className="text-[9px] text-primary-300/80 font-mono">Đã khôi phục</span>
         </div>
       )}
 
       {/* Category Suggestions Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 flex-wrap">
-          <span className="text-[10px] font-black text-white/30 uppercase tracking-[0.15em] mr-1 flex items-center gap-1">
-            <svg className="w-3 h-3 text-primary-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M13 10V3L4 14h7v7l9-11h-7z" />
-            </svg>
-            Prompt Tags:
+          <span className="text-[10px] font-mono font-semibold text-zinc-400 uppercase tracking-wider mr-1 flex items-center gap-1.5">
+            <span className="w-1.5 h-1.5 rounded-full bg-primary-400 inline-block" />
+            <span>Tags:</span>
           </span>
           {(['lighting', 'art_style', 'texture', 'composition', 'mood'] as TagCategory[]).map(cat => {
             const meta = CATEGORY_META[cat];
@@ -409,14 +407,14 @@ export const JsonPromptEditor: React.FC<JsonPromptEditorProps> = ({
                 key={cat}
                 type="button"
                 onClick={() => handleCategoryChipClick(cat)}
-                className={`text-[9px] font-black uppercase tracking-wider px-2.5 py-1 rounded-lg border transition-all flex items-center gap-1 ${
+                className={`text-[10px] font-medium uppercase tracking-wider px-2.5 py-1 rounded-md border transition-colors flex items-center gap-1.5 ${
                   isFieldActive 
-                    ? `${meta.bg} ${meta.color} ${meta.border} shadow-[0_0_10px_rgba(255,255,255,0.05)] scale-105`
-                    : 'bg-white/5 text-white/50 border-white/10 hover:border-white/20 hover:text-white'
+                    ? `${meta.bg} ${meta.color} ${meta.border}`
+                    : 'bg-[#17171B] text-zinc-400 border-white/[0.08] hover:border-primary-400/40 hover:text-zinc-100'
                 }`}
                 title={`Browse ${meta.label} suggestions`}
               >
-                <span>{meta.icon}</span>
+                <span className="font-mono text-[9px] text-primary-400/80">{meta.icon}</span>
                 <span>{meta.label}</span>
               </button>
             );

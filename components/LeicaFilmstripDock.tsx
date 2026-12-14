@@ -92,46 +92,64 @@ export const LeicaFilmstripDock: React.FC<LeicaFilmstripDockProps> = ({
             <button
               type="button"
               onClick={() => onUseAsFaceRef(activeItem.src)}
-              className="px-2.5 py-1 rounded-md bg-[#1B1B21] hover:bg-[#24242C] border border-white/[0.08] text-[11px] text-zinc-200 hover:text-white transition-colors"
+              className="px-2.5 py-1 rounded-md bg-[#1B1B21] hover:bg-[#24242C] border border-white/[0.08] text-[11px] text-zinc-200 hover:text-white transition-colors flex items-center gap-1.5"
               title="Đặt tấm ảnh này làm Khuôn mặt tham chiếu (Biometric Core)"
             >
-              👤 Lấy Khuôn Mặt
+              <svg className="w-3 h-3 opacity-75" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+                <circle cx="12" cy="8" r="3.5" />
+                <path strokeLinecap="round" strokeLinejoin="round" d="M5.5 20a6.5 6.5 0 0113 0" />
+              </svg>
+              <span>Lấy Khuôn Mặt</span>
             </button>
 
             <button
               type="button"
               onClick={() => onUseAsPoseBase(activeItem.src)}
-              className="px-2.5 py-1 rounded-md bg-[#1B1B21] hover:bg-[#24242C] border border-white/[0.08] text-[11px] text-zinc-200 hover:text-white transition-colors"
+              className="px-2.5 py-1 rounded-md bg-[#1B1B21] hover:bg-[#24242C] border border-white/[0.08] text-[11px] text-zinc-200 hover:text-white transition-colors flex items-center gap-1.5"
               title="Tạo biến thể dáng đứng mới từ ảnh này"
             >
-              🧍 Đổi Dáng
+              <svg className="w-3 h-3 opacity-75" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+                <circle cx="12" cy="5" r="2" />
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 7v7m0 0l-3 5m3-5l3 5M8 10h8" />
+              </svg>
+              <span>Đổi Dáng</span>
             </button>
 
             <button
               type="button"
               onClick={() => onSendToUpscale(activeItem.src)}
-              className="px-2.5 py-1 rounded-md bg-[#1B1B21] hover:bg-[#24242C] border border-white/[0.08] text-[11px] text-zinc-200 hover:text-white transition-colors"
+              className="px-2.5 py-1 rounded-md bg-[#1B1B21] hover:bg-[#24242C] border border-white/[0.08] text-[11px] text-zinc-200 hover:text-white transition-colors flex items-center gap-1.5"
               title="Đưa sang bàn Siêu phân giải 2K / 4K"
             >
-              🔍 Nâng 4K
+              <svg className="w-3 h-3 opacity-75" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4" />
+              </svg>
+              <span>Nâng 4K</span>
             </button>
 
             <button
               type="button"
               onClick={() => onOpenStudio(activeItem.src)}
-              className="px-2.5 py-1 rounded-md bg-primary-500/15 hover:bg-primary-500/25 border border-primary-500/35 text-[11px] font-medium text-primary-300 transition-colors"
+              className="px-2.5 py-1 rounded-md bg-primary-500/15 hover:bg-primary-500/25 border border-primary-500/35 text-[11px] font-medium text-primary-300 transition-colors flex items-center gap-1.5"
               title="Đưa vào Phòng Tối Photo Studio để chỉnh da, màu & ánh sáng"
             >
-              🎨 Mở Photo Studio
+              <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+                <circle cx="12" cy="12" r="9" />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
+              <span>Mở Photo Studio</span>
             </button>
 
             <button
               type="button"
               onClick={() => onDownloadStealth(activeItem.src, activeItem.description)}
-              className="px-2.5 py-1 rounded-md bg-[#1B1B21] hover:bg-[#24242C] border border-white/[0.08] text-[11px] font-medium text-zinc-200 hover:text-primary-300 transition-colors"
+              className="px-2.5 py-1 rounded-md bg-[#1B1B21] hover:bg-[#24242C] border border-white/[0.08] text-[11px] font-medium text-zinc-200 hover:text-primary-300 transition-colors flex items-center gap-1.5"
               title="Xuất ảnh Khử Dấu AI 98% kèm EXIF máy ảnh thật"
             >
-              🛡️ Tải Khử Dấu AI
+              <svg className="w-3 h-3 opacity-80" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 3l7 3v6c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6l7-3z" />
+              </svg>
+              <span>Tải Khử Dấu AI</span>
             </button>
           </div>
         )}

@@ -11,38 +11,38 @@ export interface PromptTag {
 export const CATEGORY_META: Record<TagCategory, { label: string; icon: string; color: string; bg: string; border: string }> = {
   lighting: {
     label: 'Lighting',
-    icon: '⚡',
-    color: 'text-amber-400',
-    bg: 'bg-amber-400/10',
-    border: 'border-amber-400/30'
+    icon: '01',
+    color: 'text-primary-300',
+    bg: 'bg-primary-500/15',
+    border: 'border-primary-500/35'
   },
   art_style: {
     label: 'Art Style',
-    icon: '🎨',
-    color: 'text-purple-400',
-    bg: 'bg-purple-400/10',
-    border: 'border-purple-400/30'
+    icon: '02',
+    color: 'text-primary-300',
+    bg: 'bg-primary-500/15',
+    border: 'border-primary-500/35'
   },
   texture: {
     label: 'Texture',
-    icon: '💎',
-    color: 'text-emerald-400',
-    bg: 'bg-emerald-400/10',
-    border: 'border-emerald-400/30'
+    icon: '03',
+    color: 'text-primary-300',
+    bg: 'bg-primary-500/15',
+    border: 'border-primary-500/35'
   },
   composition: {
     label: 'Composition',
-    icon: '📐',
-    color: 'text-blue-400',
-    bg: 'bg-blue-400/10',
-    border: 'border-blue-400/30'
+    icon: '04',
+    color: 'text-primary-300',
+    bg: 'bg-primary-500/15',
+    border: 'border-primary-500/35'
   },
   mood: {
     label: 'Mood & Color',
-    icon: '✨',
-    color: 'text-rose-400',
-    bg: 'bg-rose-400/10',
-    border: 'border-rose-400/30'
+    icon: '05',
+    color: 'text-primary-300',
+    bg: 'bg-primary-500/15',
+    border: 'border-primary-500/35'
   }
 };
 

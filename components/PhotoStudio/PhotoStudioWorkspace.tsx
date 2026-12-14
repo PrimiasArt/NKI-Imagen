@@ -1633,7 +1633,7 @@ export const PhotoStudioWorkspace: React.FC<PhotoStudioWorkspaceProps> = ({
           : 'ai_creative';
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-[#0B0B0C] select-none overflow-hidden text-zinc-100 font-sans">
+    <div className="leica-darkroom-keep fixed inset-0 z-50 flex flex-col bg-[#0B0B0C] select-none overflow-hidden text-zinc-100 font-sans">
       {/* Right-Click Contextual Tool Palette at Cursor */}
       {studioContextMenu.open && (
         <div
