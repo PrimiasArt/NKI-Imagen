@@ -24,6 +24,7 @@ import {
   UpscaleColorScience
 } from "./imageUpscaleService";
 import { applyAntiAiCamouflage } from "./antiAiCamouflageService";
+import { getStudioModelConfig } from "./modelConfigService";
 
 // Dynamic Google Gemini API Key Management for Standalone Execution
 export const getGeminiApiKey = (): string => {
@@ -432,18 +433,94 @@ export async function callWithRetry<T>(
 }
 
 /**
- * Helper to call Gemini text generation with graceful model fallback (e.g. gemini-2.5-flash -> gemini-3.6-flash -> gemini-2.0-flash).
+ * Extracts text payload from a @google/genai GenerateContentResponse, falling back
+ * to inspecting candidate parts and throwing explicit finishReason diagnostics when blocked/empty.
+ */
+export function extractGeminiResponseText(response: any): string {
+  const direct = typeof response?.text === 'string' ? response.text.trim() : '';
+  if (direct) return direct;
+
+  const candidate = response?.candidates?.[0];
+  const partsText = Array.isArray(candidate?.content?.parts)
+    ? candidate.content.parts
+        .map((p: any) => (typeof p?.text === 'string' ? p.text : ''))
+        .join('')
+        .trim()
+    : '';
+  if (partsText) return partsText;
+
+  const blockReason = response?.promptFeedback?.blockReason;
+  const finishReason = candidate?.finishReason;
+
+  if (
+    blockReason === 'SAFETY' ||
+    blockReason === 'PROHIBITED_CONTENT' ||
+    finishReason === 'SAFETY' ||
+    finishReason === 'PROHIBITED_CONTENT' ||
+    finishReason === 'IMAGE_SAFETY' ||
+    finishReason === 'BLOCKLIST'
+  ) {
+    const safetyErr: any = new Error(
+      `Ảnh hoặc nội dung bị bộ lọc an toàn của Google Gemini chặn (${blockReason || finishReason}). Hãy thử cắt gọn khung hình hoặc dùng model Gemini 2.5 Flash.`
+    );
+    safetyErr.isSafetyBlock = true;
+    throw safetyErr;
+  }
+
+  const emptyErr: any = new Error(
+    `Gemini returned an empty response${finishReason ? ` (finishReason: ${finishReason})` : ''}`
+  );
+  emptyErr.isEmptyResponse = true;
+  throw emptyErr;
+}
+
+/**
+ * Permissive safety thresholds for legitimate studio fashion, swimwear, editorial portrait,
+ * and figure photography analysis so standard studio shots are not silently emptied.
+ */
+export const STUDIO_PERMISSIVE_SAFETY_SETTINGS: any[] = [
+  { category: 'HARM_CATEGORY_HARASSMENT', threshold: 'BLOCK_ONLY_HIGH' },
+  { category: 'HARM_CATEGORY_HATE_SPEECH', threshold: 'BLOCK_ONLY_HIGH' },
+  { category: 'HARM_CATEGORY_SEXUALLY_EXPLICIT', threshold: 'BLOCK_ONLY_HIGH' },
+  { category: 'HARM_CATEGORY_DANGEROUS_CONTENT', threshold: 'BLOCK_ONLY_HIGH' },
+  { category: 'HARM_CATEGORY_CIVIC_INTEGRITY', threshold: 'BLOCK_ONLY_HIGH' }
+];
+
+/**
+ * Helper to call Gemini text/vision generation with graceful model fallback.
+ * Automatically retries the next model if a model returns 404/unsupported, empty text, or overly strict lite safety block.
  */
 export async function generateTextContentWithFallback(
   createParams: (model: string) => any,
-  models: string[] = ['gemini-2.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.0-flash']
+  models?: string[]
 ) {
+  let configuredModel = 'gemini-2.5-flash';
+  try {
+    configuredModel = getStudioModelConfig()?.analysisModel || 'gemini-2.5-flash';
+  } catch {}
+
+  const modelChain = (models && models.length > 0
+    ? models
+    : [configuredModel, 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash']
+  ).filter((m, idx, arr) => Boolean(m) && arr.indexOf(m) === idx);
+
   let lastErr: any = null;
   const client = getGeminiClient();
-  for (const m of models) {
+  for (let i = 0; i < modelChain.length; i++) {
+    const m = modelChain[i];
+    const hasMoreFallbacks = i < modelChain.length - 1;
     try {
       const params = createParams(m);
-      return await callWithRetry(() => client.models.generateContent(params));
+      if (params && typeof params === 'object') {
+        params.config = {
+          safetySettings: STUDIO_PERMISSIVE_SAFETY_SETTINGS,
+          ...(params.config || {})
+        };
+      }
+      const res = await callWithRetry(() => client.models.generateContent(params));
+      // Validate non-empty text right inside the fallback loop so empty/blocked responses cascade to fallback models!
+      extractGeminiResponseText(res);
+      return res;
     } catch (err: any) {
       lastErr = err;
       const errStr = typeof err === 'string' ? err : (err?.message || "");
@@ -457,12 +534,19 @@ export async function generateTextContentWithFallback(
         throw err;
       }
       if (
-        errStr.includes("404") ||
-        errStr.includes("NOT_FOUND") ||
-        errStr.toLowerCase().includes("not found") ||
-        errStr.toLowerCase().includes("is not supported")
+        hasMoreFallbacks &&
+        (
+          err?.isEmptyResponse ||
+          err?.isSafetyBlock ||
+          errStr.includes("404") ||
+          errStr.includes("NOT_FOUND") ||
+          errStr.includes("INVALID_ARGUMENT") ||
+          errStr.toLowerCase().includes("not found") ||
+          errStr.toLowerCase().includes("is not supported") ||
+          errStr.toLowerCase().includes("safety")
+        )
       ) {
-        console.warn(`Model ${m} not found or unsupported, attempting fallback...`);
+        console.warn(`[Gemini Fallback] Model ${m} failed (${errStr}), retrying with ${modelChain[i + 1]}...`);
         continue;
       }
       throw err;
@@ -542,9 +626,10 @@ export const imageUrlToBase64 = async (url: string): Promise<{ base64: string; m
  * Analyzes an image and returns a structured JSON prompt description.
  */
 export const analyzeImageToJson = async (base64Image: string, mimeType: string): Promise<ImagePromptJson> => {
-  trackRequest(2200, "Image Analysis");
   try {
-    const inline = prepareInlineData(base64Image, mimeType);
+    // Downscale raw 4K/12MP uploads to 1024px JPEG (~258-516 Vision tokens instead of 5,000+ raw payload)
+    const compressed = await compressBase64Image(base64Image, 1024, 0.88);
+    const inline = prepareInlineData(compressed, 'image/jpeg') || prepareInlineData(base64Image, mimeType);
     const parts: any[] = [];
     if (inline) parts.push(inline);
     parts.push({
@@ -613,13 +698,12 @@ export const analyzeImageToJson = async (base64Image: string, mimeType: string):
       }
     }));
 
-    const text = response.text;
-    if (!text) throw new Error("No response from Gemini");
-    if ((response as any)?.usageMetadata?.totalTokenCount) {
-      rateLimitTracker.recordActualTokens((response as any).usageMetadata.totalTokenCount, "Image Analysis");
-    }
+    const text = extractGeminiResponseText(response);
+    const actualTokens = (response as any)?.usageMetadata?.totalTokenCount || 950;
+    trackRequest(actualTokens, "Image Analysis");
     
-    return JSON.parse(text) as ImagePromptJson;
+    const cleaned = text.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
+    return JSON.parse(cleaned) as ImagePromptJson;
   } catch (error) {
     console.error("Error analyzing image:", error);
     throw error;
@@ -673,12 +757,12 @@ export const refineJsonWithPrompt = async (
       }
     }));
 
-    const text = response.text;
-    if (!text) throw new Error("No response from Gemini");
+    const text = extractGeminiResponseText(response);
     if ((response as any)?.usageMetadata?.totalTokenCount) {
       rateLimitTracker.recordActualTokens((response as any).usageMetadata.totalTokenCount, "Refine JSON");
     }
-    return JSON.parse(text) as ImagePromptJson;
+    const cleaned = text.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
+    return JSON.parse(cleaned) as ImagePromptJson;
   } catch (error) {
     console.error("Error refining JSON:", error);
     throw error;
@@ -757,9 +841,9 @@ export const generatePoseVariants = async (
       }
     }));
 
-    const text = response.text;
-    if (!text) throw new Error("No response from Gemini");
-    return JSON.parse(text) as ImagePromptJson[];
+    const text = extractGeminiResponseText(response);
+    const cleaned = text.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
+    return JSON.parse(cleaned) as ImagePromptJson[];
   } catch (error) {
     console.error("Error generating variants:", error);
     throw error;
@@ -825,9 +909,9 @@ export const mergeCharacterAndOutfit = async (
       }
     }));
 
-    const text = response.text;
-    if (!text) throw new Error("No response from Gemini");
-    return JSON.parse(text) as ImagePromptJson;
+    const text = extractGeminiResponseText(response);
+    const cleaned = text.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
+    return JSON.parse(cleaned) as ImagePromptJson;
   } catch (error) {
     console.error("Error in merging character and outfit:", error);
     throw error;
@@ -1331,9 +1415,9 @@ export const textToImagePromptJson = async (userText: string): Promise<ImageProm
       }
     }));
 
-    const text = response.text;
-    if (!text) throw new Error("No response from Gemini");
-    return JSON.parse(text) as ImagePromptJson;
+    const text = extractGeminiResponseText(response);
+    const cleaned = text.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
+    return JSON.parse(cleaned) as ImagePromptJson;
   } catch (error) {
     console.error("Error converting text to JSON:", error);
     throw error;
@@ -1369,9 +1453,9 @@ export const generateScriptBreakdown = async (idea: string): Promise<ScriptScene
                 }
             }
         }));
-        const text = response.text;
-        if (!text) throw new Error("No response");
-        return JSON.parse(text) as ScriptScene[];
+        const text = extractGeminiResponseText(response);
+        const cleaned = text.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
+        return JSON.parse(cleaned) as ScriptScene[];
     } catch (error) {
         console.error("Error generating script:", error);
         throw error;
@@ -1406,7 +1490,7 @@ export const generateVeo3Prompt = async (userPrompt: string, startImageBase64?: 
             model: modelName,
             contents: { parts },
         }));
-        return response.text || "";
+        return extractGeminiResponseText(response);
     } catch (error) {
         console.error("Error generating Veo prompt:", error);
         throw error;

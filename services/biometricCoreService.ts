@@ -10,7 +10,15 @@ import {
   IdentityLockMode,
   ImagePromptJson
 } from '../types';
-import { getGeminiClient, compressBase64Image, prepareInlineData, callWithRetry } from './geminiService';
+import {
+  getGeminiClient,
+  compressBase64Image,
+  prepareInlineData,
+  callWithRetry,
+  generateTextContentWithFallback,
+  extractGeminiResponseText,
+  STUDIO_PERMISSIVE_SAFETY_SETTINGS
+} from './geminiService';
 import { getStudioModelConfig } from './modelConfigService';
 import { rateLimitTracker } from './rateLimitService';
 
@@ -458,21 +466,19 @@ For each tile #i, classify:
 - "c": clean biometric anchor score 0..100 (95+ = clean neutral studio headshot unobstructed face; 50-70 = busy background, props/bows, hands on face, or strong colored lighting)
 Return ONLY a compact JSON array, e.g. [{"i":0,"a":"front_id","f":"close_up","c":95}]`;
 
-      const res = await callWithRetry(
-        () =>
-          client.models.generateContent({
-            model: 'gemini-2.5-flash-lite',
-            contents: { parts: [inlineSheet, { text: prompt }] },
-            config: { responseMimeType: 'application/json' }
-          }),
-        1,
-        1200
+      const res = await generateTextContentWithFallback(
+        (modelName) => ({
+          model: modelName,
+          contents: { parts: [inlineSheet, { text: prompt }] },
+          config: { responseMimeType: 'application/json', safetySettings: STUDIO_PERMISSIVE_SAFETY_SETTINGS }
+        }),
+        ['gemini-2.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.0-flash']
       );
 
       const usedTokens = (res as any)?.usageMetadata?.totalTokenCount || 420;
       rateLimitTracker.recordRequest(usedTokens, 'Contact-Sheet Album Index');
 
-      const rawText = res.candidates?.[0]?.content?.parts?.[0]?.text || '[]';
+      const rawText = extractGeminiResponseText(res);
       const jsonMatch = rawText.match(/\[[\s\S]*\]/);
       if (jsonMatch) {
         const arr = JSON.parse(jsonMatch[0]) as Array<{ i: number; a?: string; f?: string; c?: number }>;
@@ -583,26 +589,24 @@ export async function analyzeBiometricFaceCore(
     const cropped = await extractBiometricFaceCrop1x1(photoBase64, undefined, 512);
     const inlineData = prepareInlineData(cropped, 'image/jpeg');
 
-    const response = await callWithRetry(
-      () =>
-        client.models.generateContent({
-          model: 'gemini-2.5-flash-lite',
-          contents: {
-            parts: [
-              inlineData,
-              { text: `Target Name: "${nameHint || 'Model Persona'}".\n${FORENSIC_BIOMETRIC_SCHEMA_PROMPT}` }
-            ]
-          },
-          config: { responseMimeType: 'application/json' }
-        }),
-      1,
-      1200
+    const response = await generateTextContentWithFallback(
+      (modelName) => ({
+        model: modelName,
+        contents: {
+          parts: [
+            inlineData,
+            { text: `Target Name: "${nameHint || 'Model Persona'}".\n${FORENSIC_BIOMETRIC_SCHEMA_PROMPT}` }
+          ]
+        },
+        config: { responseMimeType: 'application/json', safetySettings: STUDIO_PERMISSIVE_SAFETY_SETTINGS }
+      }),
+      ['gemini-2.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.0-flash']
     );
 
     const usedTokens = (response as any)?.usageMetadata?.totalTokenCount || 550;
     rateLimitTracker.recordRequest(usedTokens, 'Forensic Face Scan');
 
-    const text = response.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    const text = extractGeminiResponseText(response);
     const jsonMatch = text.match(/\{[\s\S]*\}/);
     if (!jsonMatch) {
       throw new Error('Invalid JSON biometric response');
@@ -801,21 +805,19 @@ export async function synthesizeMultiPhotoBiometrics(
 Cross-reference all tiles to extract invariant 3D craniofacial bone structure, eye fold geometry, nasal bridge/tip ratio, lip ratio, true skin undertone, stature, and anti-drift guards.
 ${FORENSIC_BIOMETRIC_SCHEMA_PROMPT}`;
 
-    const response = await callWithRetry(
-      () =>
-        client.models.generateContent({
-          model: config.analysisModel || 'gemini-2.5-flash',
-          contents: { parts: [inlineGrid, { text: promptText }] },
-          config: { responseMimeType: 'application/json' }
-        }),
-      1,
-      1500
+    const response = await generateTextContentWithFallback(
+      (modelName) => ({
+        model: modelName,
+        contents: { parts: [inlineGrid, { text: promptText }] },
+        config: { responseMimeType: 'application/json', safetySettings: STUDIO_PERMISSIVE_SAFETY_SETTINGS }
+      }),
+      [config.analysisModel || 'gemini-2.5-flash', 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash']
     );
 
     const usedTokens = (response as any)?.usageMetadata?.totalTokenCount || 720;
     rateLimitTracker.recordRequest(usedTokens, 'Multi-Angle Forensic Synthesis');
 
-    const text = response.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    const text = extractGeminiResponseText(response);
     const jsonMatch = text.match(/\{[\s\S]*\}/);
     if (!jsonMatch) throw new Error('Invalid synthesis JSON');
 
@@ -1338,21 +1340,19 @@ Locate the primary person's head/face bounding box in Image 2 as [ymin, xmin, ym
 Return strictly JSON:
 {"matchScore": 88, "faceBox": [80, 320, 290, 540], "summary": "Ngắn gọn tiếng Việt 1 câu nhận xét độ giống mắt, mũi, khuôn hàm"}`;
 
-  const res = await callWithRetry(
-    () =>
-      client.models.generateContent({
-        model: 'gemini-2.5-flash-lite',
-        contents: { parts: [pRef, pGen, { text: prompt }] },
-        config: { responseMimeType: 'application/json' }
-      }),
-    1,
-    1200
+  const res = await generateTextContentWithFallback(
+    (modelName) => ({
+      model: modelName,
+      contents: { parts: [pRef, pGen, { text: prompt }] },
+      config: { responseMimeType: 'application/json', safetySettings: STUDIO_PERMISSIVE_SAFETY_SETTINGS }
+    }),
+    ['gemini-2.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.0-flash']
   );
 
   const usedTokens = (res as any)?.usageMetadata?.totalTokenCount || 480;
   rateLimitTracker.recordRequest(usedTokens, 'Biometric Match Check');
 
-  const text = res.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+  const text = extractGeminiResponseText(res);
   const match = text.match(/\{[\s\S]*\}/);
   const parsed = match ? JSON.parse(match[0]) : {};
   const box = Array.isArray(parsed.faceBox) && parsed.faceBox.length === 4 ? (parsed.faceBox as [number, number, number, number]) : undefined;
