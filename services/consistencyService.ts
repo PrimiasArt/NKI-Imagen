@@ -1,5 +1,6 @@
 import { CharacterPersona, ImagePromptJson, IdentityLockMode, PersonaPhotoMeta } from '../types';
 import { getGeminiClient, compressBase64Image, prepareInlineData, callWithRetry } from './geminiService';
+import { getActiveSkinToneLockMode, stripYellowWarmBiasText } from './biometricCoreService';
 import { getStudioModelConfig } from './modelConfigService';
 import { getPersonasDB, savePersonasDB } from './indexedDbService';
 
@@ -433,11 +434,14 @@ export function injectPersonaIntoPrompt(
   lockMode?: IdentityLockMode
 ): ImagePromptJson {
   const effectiveMode: IdentityLockMode = lockMode || persona.lockMode || getActiveIdentityLockMode();
+  const skinMode = getActiveSkinToneLockMode();
+  const stripWarmBias = skinMode === 'cool_rosy_fair' || skinMode === 'neutral_ivory' || skinMode === 'auto_reference';
   const bio = persona.biometricProfile;
 
-  const coreFaceDesc = bio?.summaryDescriptor
+  const rawCoreFace = bio?.summaryDescriptor
     ? bio.summaryDescriptor
     : `${persona.gender}, ${persona.ageRange}, ${persona.faceFeatures}`;
+  const coreFaceDesc = stripWarmBias ? stripYellowWarmBiasText(rawCoreFace) : rawCoreFace;
 
   let personaDesc = coreFaceDesc;
   if (effectiveMode === 'face_hair_body') {
@@ -452,19 +456,35 @@ export function injectPersonaIntoPrompt(
     mergedSubject = `${persona.name} (${personaDesc})`;
   } else if (!mergedSubject.includes(persona.name)) {
     mergedSubject = `${persona.name} (${personaDesc}). Scene & styling: ${mergedSubject}`;
+  } else if (stripWarmBias) {
+    mergedSubject = stripYellowWarmBiasText(mergedSubject);
   }
 
-  // Only override/merge color palette in full_continuity mode (never contaminate new scenes in face_only / face_hair_body!)
-  let mergedPalette = prompt.color_palette.trim();
-  if (effectiveMode === 'full_continuity' && persona.colorPalette && !mergedPalette.includes(persona.colorPalette)) {
-    mergedPalette = mergedPalette ? `${mergedPalette}, ${persona.colorPalette}` : persona.colorPalette;
+  // Only override/merge color palette in full_continuity mode — and strip legacy 'Warm golden honey' palette tags when fair lock is active!
+  let mergedPalette = stripWarmBias ? stripYellowWarmBiasText(prompt.color_palette.trim()) : prompt.color_palette.trim();
+  if (effectiveMode === 'full_continuity' && persona.colorPalette) {
+    const cleanPersonaPalette = stripWarmBias ? stripYellowWarmBiasText(persona.colorPalette) : persona.colorPalette;
+    if (cleanPersonaPalette && !mergedPalette.includes(cleanPersonaPalette)) {
+      mergedPalette = mergedPalette ? `${mergedPalette}, ${cleanPersonaPalette}` : cleanPersonaPalette;
+    }
   }
 
-  let mergedSkin = prompt.skin_texture.trim();
-  if (bio?.undertone && !mergedSkin.toLowerCase().includes(bio.undertone.toLowerCase())) {
-    mergedSkin = mergedSkin
-      ? `${mergedSkin}, authentic ${bio.undertone} skin undertone`
-      : `Natural human skin with subtle visible pores, authentic ${bio.undertone} skin undertone`;
+  let mergedSkin = stripWarmBias ? stripYellowWarmBiasText(prompt.skin_texture.trim()) : prompt.skin_texture.trim();
+  if (skinMode === 'cool_rosy_fair') {
+    if (!/cool-rosy|rosy|trắng hồng|5500K/i.test(mergedSkin)) {
+      mergedSkin = `Fair translucent cool-rosy alabaster skin with delicate pink micro-circulation and fine natural pores, strict 5500K neutral white balance, zero yellow cast`;
+    }
+  } else if (skinMode === 'neutral_ivory') {
+    if (!/neutral-ivory|alabaster|5500K/i.test(mergedSkin)) {
+      mergedSkin = `Clean fair neutral-ivory skin with subtle natural pores, calibrated 5500K neutral daylight white balance, zero yellow or amber cast`;
+    }
+  } else if (bio?.undertone) {
+    const cleanTone = stripWarmBias ? stripYellowWarmBiasText(bio.undertone) : bio.undertone;
+    if (!mergedSkin.toLowerCase().includes(cleanTone.toLowerCase())) {
+      mergedSkin = mergedSkin
+        ? `${mergedSkin}, authentic ${cleanTone} complexion (5500K calibrated)`
+        : `Natural human skin with subtle visible pores, authentic ${cleanTone} complexion (5500K calibrated)`;
+    }
   }
 
   // Anchor additional details with persona identity lock tag

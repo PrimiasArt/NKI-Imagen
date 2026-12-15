@@ -1,6 +1,6 @@
 
 import { GoogleGenAI, Type } from "@google/genai";
-import { ImagePromptJson, ScriptScene, BiometricProfile, DualCharacterPairing, CameraPresetType, CharacterPersona, IdentityLockMode } from "../types";
+import { ImagePromptJson, ScriptScene, BiometricProfile, DualCharacterPairing, CameraPresetType, CharacterPersona, IdentityLockMode, SkinToneLockMode } from "../types";
 import { rateLimitTracker, RateLimitState } from "./rateLimitService";
 import { recordSuccessfulGenerationPrompt } from "./promptHistoryService";
 import {
@@ -9,7 +9,11 @@ import {
   prepareEcoBiometricReferencePayload,
   extractBiometricFaceCrop1x1,
   convertPersonaToBiometricProfile,
-  refineWideShotFaceBiometrics
+  refineWideShotFaceBiometrics,
+  measureFaceSkinChromaLocal,
+  resolveSkinToneDirective,
+  getActiveSkinToneLockMode,
+  stripYellowWarmBiasText
 } from "./biometricCoreService";
 import { 
   buildEnhancedUpscalePrompt, 
@@ -1025,6 +1029,7 @@ export const generateImageFromJson = async (
     face2Name?: string;
     activePersona?: CharacterPersona | null;
     lockMode?: IdentityLockMode;
+    skinToneMode?: SkinToneLockMode;
     negativePrompt?: string;
     seed?: number;
     enableTwoStageFaceLock?: boolean;
@@ -1091,6 +1096,30 @@ export const generateImageFromJson = async (
       })
     : null;
 
+  const effectiveSkinToneMode: SkinToneLockMode = options.skinToneMode || getActiveSkinToneLockMode();
+  const measuredChroma = singleBiometricPayload?.primaryFaceBase64
+    ? await measureFaceSkinChromaLocal(singleBiometricPayload.primaryFaceBase64)
+    : null;
+  const resolvedSkinTone = resolveSkinToneDirective(effectiveSkinToneMode, measuredChroma);
+
+  // Neutralize warm/yellow text triggers in scene prompt when fair/rosy or auto-fair reference is locked
+  const cleanField = (val: string) => (resolvedSkinTone.cleanBias ? stripYellowWarmBiasText(val) : val);
+  const effectiveNegative = [options.negativePrompt, resolvedSkinTone.negativeAdditions].filter(Boolean).join(', ');
+
+  // Rebuild promptText with neutralized skin & white-balance guarantees
+  const calibratedSpecLines = [
+    `SCENE & SUBJECT: ${cleanField(coreSubject)}`,
+    promptJson.posing ? `POSE & ACTION: ${promptJson.posing}` : '',
+    promptJson.art_style ? `STYLE & MEDIUM: ${promptJson.art_style}` : '',
+    `OPTICS & FRAMING: ${[promptJson.camera_angle, promptJson.composition, promptJson.texture].filter(Boolean).join(' | ')}`,
+    `LIGHTING & COLOR: ${[promptJson.lighting, cleanField(promptJson.color_palette), promptJson.mood].filter(Boolean).join(' | ')}`,
+    `SURFACE & SKIN: ${[cleanField(promptJson.skin_texture), promptJson.additional_details].filter(Boolean).join(' | ')}`,
+    resolvedSkinTone.directive ? resolvedSkinTone.directive : '',
+    promptJson.font && promptJson.font !== 'None' && promptJson.font !== 'N/A' ? `TEXT: ${promptJson.font}` : '',
+    effectiveNegative ? `AVOID (SEMANTIC CONSTRAINTS): ${effectiveNegative}` : ''
+  ].filter(Boolean);
+  const calibratedPromptText = calibratedSpecLines.join('\n');
+
   const effectiveSingleProfile = options.face1Profile || (options.activePersona ? convertPersonaToBiometricProfile(options.activePersona) : undefined);
 
   // Pre-crop Dual-Character faces to 512x512 single-tile 1:1 headshots (cuts dual-character image tokens by ~75%!)
@@ -1152,11 +1181,13 @@ export const generateImageFromJson = async (
             effectiveSingleProfile,
             options.useReferenceHair,
             effectiveLockMode,
-            !!singleBiometricPayload.compositeMultiViewBase64
+            !!singleBiometricPayload.compositeMultiViewBase64,
+            resolvedSkinTone.directive,
+            resolvedSkinTone.cleanBias
           )
         });
       } else {
-        parts.push({ text: `IDENTITY ANCHOR: Replicate exact facial bone structure, eyes, nose, and lips of Image 1. ${hairInstruction}` });
+        parts.push({ text: `IDENTITY ANCHOR: Replicate exact facial bone structure, eyes, nose, lips, and skin chromaticity of Image 1. ${resolvedSkinTone.directive} ${hairInstruction}` });
       }
     } else {
       if (options.maleFaceBase64) {
@@ -1182,7 +1213,7 @@ export const generateImageFromJson = async (
     }
 
     // 3. Scene & Cinematography Specification
-    parts.push({ text: `GENERATE PHOTOGRAPH:\n${promptText}` });
+    parts.push({ text: `GENERATE PHOTOGRAPH:\n${calibratedPromptText}` });
 
     // Detect if prompt contains swimwear / glamour / resort attire so we can auto-rephrase on safety retry
     const combinedRaw = `${promptJson.subject || ''} ${promptJson.posing || ''} ${promptJson.mood || ''}`;
@@ -1195,14 +1226,15 @@ export const generateImageFromJson = async (
     const buildPromptFromJson = (j: ImagePromptJson) => {
       const subj = dualProtocol ? `${dualProtocol.sceneSubjectEnhancement} ${j.subject}` : j.subject;
       return [
-        `COMMERCIAL EDITORIAL FASHION PHOTOGRAPH — SCENE & SUBJECT: ${subj}`,
+        `COMMERCIAL EDITORIAL FASHION PHOTOGRAPH — SCENE & SUBJECT: ${cleanField(subj)}`,
         j.posing ? `POSE & ACTION: ${j.posing}` : '',
         j.art_style ? `STYLE & MEDIUM: ${j.art_style}` : '',
         `OPTICS & FRAMING: ${[j.camera_angle, j.composition, j.texture].filter(Boolean).join(' | ')}`,
-        `LIGHTING & COLOR: ${[j.lighting, j.color_palette, j.mood].filter(Boolean).join(' | ')}`,
-        `SURFACE & SKIN: ${[j.skin_texture, j.additional_details].filter(Boolean).join(' | ')}`,
+        `LIGHTING & COLOR: ${[j.lighting, cleanField(j.color_palette), j.mood].filter(Boolean).join(' | ')}`,
+        `SURFACE & SKIN: ${[cleanField(j.skin_texture), j.additional_details].filter(Boolean).join(' | ')}`,
+        resolvedSkinTone.directive ? resolvedSkinTone.directive : '',
         j.font && j.font !== 'None' && j.font !== 'N/A' ? `TEXT: ${j.font}` : '',
-        options.negativePrompt ? `AVOID (SEMANTIC CONSTRAINTS): ${options.negativePrompt}` : ''
+        effectiveNegative ? `AVOID (SEMANTIC CONSTRAINTS): ${effectiveNegative}` : ''
       ]
         .filter(Boolean)
         .join('\n');

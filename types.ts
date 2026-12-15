@@ -234,6 +234,17 @@ export type BiometricFramingTag = 'close_up' | 'half_body' | 'full_body';
 
 export type IdentityLockMode = 'face_only' | 'face_hair_body' | 'full_continuity';
 
+export type SkinToneLockMode = 'auto_reference' | 'cool_rosy_fair' | 'neutral_ivory' | 'natural_scene';
+
+export interface MeasuredSkinChroma {
+  lightness: number; // 0..100 L*
+  redGreenA: number; // CIELAB a* (+ = rosy pink, - = green)
+  yellowBlueB: number; // CIELAB b* (+ = yellow/warm, - = cool)
+  isFairCoolOrRosy: boolean;
+  labelVi: string;
+  directiveEn: string;
+}
+
 export interface PersonaPhotoMeta {
   fingerprint: string;
   angle: BiometricAngleTag;

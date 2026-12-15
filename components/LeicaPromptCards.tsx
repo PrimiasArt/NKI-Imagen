@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { CharacterPersona, ImagePromptJson, IdentityLockMode } from '../types';
+import { CharacterPersona, ImagePromptJson, IdentityLockMode, SkinToneLockMode } from '../types';
 import {
   getCharacterPersonas,
   getActivePersonaId,
@@ -9,8 +9,14 @@ import {
   getActiveIdentityLockMode,
   setActiveIdentityLockMode
 } from '../services/consistencyService';
+import {
+  getActiveSkinToneLockMode,
+  setActiveSkinToneLockMode,
+  stripYellowWarmBiasText
+} from '../services/biometricCoreService';
 import { sanitizePromptJsonAntiAi } from '../services/antiAiCamouflageService';
 import { textToImagePromptJson, rephrasePromptJsonForEditorialSafety } from '../services/geminiService';
+import { PromptCopilotPanel } from './PromptCopilotPanel';
 
 interface LeicaPromptCardsProps {
   value: string;
@@ -19,17 +25,17 @@ interface LeicaPromptCardsProps {
 
 const DEFAULT_EMPTY_JSON: ImagePromptJson = {
   subject: '',
-  art_style: 'Authentic Candid Photography, raw unedited documentary photo style',
+  art_style: 'Authentic Candid Photography, raw unedited optical photo style',
   posing: '',
-  lighting: 'Natural diffused window daylight, soft organic shadow falloff',
-  color_palette: 'Kodak Portra 400 natural warm skin undertones, soft highlights, neutral shadows',
+  lighting: 'Clean 5500K neutral diffused window daylight, soft organic shadow falloff, zero yellow cast',
+  color_palette: 'True-to-life Leica neutral 5500K daylight color science, clean whites, accurate fair rosy skin tones, zero yellow/amber color cast',
   composition: 'Rule of thirds, shallow depth of field, natural framing',
   camera_angle: 'Eye-level candid framing, shot on 50mm f/1.2 prime lens',
   texture: 'Tactile real-world fabric weave, organic surface micro-details',
-  skin_texture: 'Natural human skin with subtle visible pores, fine peach fuzz, unretouched tone',
+  skin_texture: 'Fair translucent natural skin with subtle visible pores, fine peach fuzz, calibrated 5500K neutral white balance without yellow cast',
   font: 'None',
   mood: 'Serene, authentic, intimate presence',
-  additional_details: 'Subtle optical lens falloff, natural ambient daylight',
+  additional_details: 'Subtle optical lens falloff, natural 5500K ambient daylight',
 };
 
 const LEICA_FOCAL_STOPS = [
@@ -72,28 +78,28 @@ const LIGHTING_CHIPS = [
 
 const FILM_PALETTES = [
   {
-    id: 'portra',
-    label: 'Kodak Portra 400',
-    swatches: ['#3A2E2B', '#8C5B4B', '#D89C7A', '#F1D1AC'],
-    en: 'Kodak Portra 400 analog film palette, warm natural skin tones, soft creamy highlights, muted shadows',
+    id: 'fuji_astia_rosy',
+    label: 'Astia Trắng Hồng',
+    swatches: ['#2B2D35', '#7B8491', '#E7C6C8', '#FAF5F4'],
+    en: 'Fujifilm Astia 100F portrait color science, calibrated 5500K daylight white balance, luminous fair cool-rosy skin tones, clean whites, zero yellow cast',
   },
   {
     id: 'leica_nat',
     label: 'Leica Trung Tính',
     swatches: ['#1A1D20', '#4A555E', '#9BA39C', '#EAE6DF'],
-    en: 'True-to-life Leica neutral color science, deep matte shadows, accurate organic tones, zero color cast',
-  },
-  {
-    id: 'cinema_warm',
-    label: 'Điện Ảnh Trầm Ấm',
-    swatches: ['#142129', '#2A4452', '#BA7851', '#ECC59E'],
-    en: 'Subtle cinematic slate-blue shadows balanced with warm tungsten skin highlights',
+    en: 'True-to-life Leica neutral 5500K color science, deep matte shadows, accurate organic fair skin tones, zero yellow/amber color cast',
   },
   {
     id: 'fuji_airy',
     label: 'Fuji Trong Trẻo',
     swatches: ['#2D3B40', '#698891', '#B7CFC8', '#F7F5F0'],
-    en: 'Fujifilm Pro 400H airy luminous palette, soft pastel highlights, clean natural contrast',
+    en: 'Fujifilm Pro 400H airy luminous daylight palette, soft clean highlights, neutral cool shadows, zero sallow tint',
+  },
+  {
+    id: 'portra_clean',
+    label: 'Portra Dịu Nhẹ',
+    swatches: ['#3A2E2B', '#8C6B5D', '#DFB8A5', '#F6EAE0'],
+    en: 'Balanced Kodak Portra 160 neutral portrait palette, soft highlight roll-off, natural skin fidelity without excessive yellow cast',
   },
 ];
 
@@ -103,6 +109,7 @@ export const LeicaPromptCards: React.FC<LeicaPromptCardsProps> = ({ value, onCha
     isConsistencyLockEnabled() ? getActivePersonaId() : null
   );
   const [lockMode, setLockMode] = useState<IdentityLockMode>(() => getActiveIdentityLockMode());
+  const [skinToneMode, setSkinToneMode] = useState<SkinToneLockMode>(() => getActiveSkinToneLockMode());
   const [smartIdea, setSmartIdea] = useState<string>('');
   const [isExpandingIdea, setIsExpandingIdea] = useState<boolean>(false);
   const [ideaFeedback, setIdeaFeedback] = useState<string | null>(null);
@@ -113,6 +120,7 @@ export const LeicaPromptCards: React.FC<LeicaPromptCardsProps> = ({ value, onCha
       setPersonas(getCharacterPersonas());
       setLockedPersonaId(isConsistencyLockEnabled() ? getActivePersonaId() : null);
       setLockMode(getActiveIdentityLockMode());
+      setSkinToneMode(getActiveSkinToneLockMode());
     };
     window.addEventListener('storage', syncAll);
     window.addEventListener('focus', syncAll);
@@ -120,6 +128,7 @@ export const LeicaPromptCards: React.FC<LeicaPromptCardsProps> = ({ value, onCha
     window.addEventListener('nki_active_persona_changed', syncAll);
     window.addEventListener('nki_consistency_lock_toggled', syncAll);
     window.addEventListener('nki_identity_lock_mode_changed', syncAll);
+    window.addEventListener('nki_skin_tone_mode_changed', syncAll);
     return () => {
       window.removeEventListener('storage', syncAll);
       window.removeEventListener('focus', syncAll);
@@ -127,6 +136,7 @@ export const LeicaPromptCards: React.FC<LeicaPromptCardsProps> = ({ value, onCha
       window.removeEventListener('nki_active_persona_changed', syncAll);
       window.removeEventListener('nki_consistency_lock_toggled', syncAll);
       window.removeEventListener('nki_identity_lock_mode_changed', syncAll);
+      window.removeEventListener('nki_skin_tone_mode_changed', syncAll);
     };
   }, []);
 
@@ -225,6 +235,29 @@ export const LeicaPromptCards: React.FC<LeicaPromptCardsProps> = ({ value, onCha
   const handleChangeLockMode = (mode: IdentityLockMode) => {
     setLockMode(mode);
     setActiveIdentityLockMode(mode);
+  };
+
+  const handleChangeSkinToneMode = (mode: SkinToneLockMode) => {
+    setSkinToneMode(mode);
+    setActiveSkinToneLockMode(mode);
+    if (mode === 'cool_rosy_fair') {
+      updateFields({
+        subject: stripYellowWarmBiasText(parsed.subject),
+        skin_texture:
+          'Fair translucent cool-rosy alabaster skin with delicate pink micro-circulation and fine natural pores, strict 5500K neutral white balance, zero yellow cast',
+        color_palette:
+          parsed.color_palette.includes('Portra 400') || !parsed.color_palette
+            ? FILM_PALETTES[0].en
+            : stripYellowWarmBiasText(parsed.color_palette),
+      });
+    } else if (mode === 'neutral_ivory') {
+      updateFields({
+        subject: stripYellowWarmBiasText(parsed.subject),
+        skin_texture:
+          'Clean fair neutral-ivory alabaster skin with subtle natural pores, calibrated 5500K neutral daylight white balance, zero yellow or amber cast',
+        color_palette: stripYellowWarmBiasText(parsed.color_palette),
+      });
+    }
   };
 
   // Smart Unified Input: accepts either natural Vietnamese/English text OR pasted JSON
@@ -333,6 +366,15 @@ export const LeicaPromptCards: React.FC<LeicaPromptCardsProps> = ({ value, onCha
         </div>
       )}
 
+      {/* 1B. AI Prompt Director Copilot & 0-Token Surgical Fixes */}
+      <PromptCopilotPanel
+        currentJson={parsed}
+        onApplyJson={(nextObj) => onChange(JSON.stringify(nextObj, null, 2))}
+        activePersona={lockedPersonaId ? personas.find((p) => p.id === lockedPersonaId) || null : null}
+        lockMode={lockMode}
+        skinToneMode={skinToneMode}
+      />
+
       {/* 2. Subject & 1-Tap Character Vault Lock */}
       <div className="rounded-lg bg-[#141418] border border-white/[0.07] p-3 space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -414,6 +456,51 @@ export const LeicaPromptCards: React.FC<LeicaPromptCardsProps> = ({ value, onCha
             </div>
           </div>
         )}
+
+        {/* Skin Tone Chromaticity Lock (Prevents Gemini Yellow/Amber Cast on Fair Rosy Skin!) */}
+        <div className="flex flex-wrap items-center justify-between gap-1.5 px-2 py-1.5 rounded-md bg-[#101013] border border-white/[0.06]">
+          <span className="text-[10px] font-mono text-zinc-400">Khóa sắc tố da (5500K):</span>
+          <div className="inline-flex flex-wrap items-center gap-0.5 bg-[#17171B] p-0.5 rounded-md border border-white/[0.07]">
+            {(
+              [
+                {
+                  id: 'auto_reference',
+                  label: 'Đo Từ Ảnh Gốc',
+                  tip: 'Tự đo độ sáng & sắc hồng CIELAB từ pixel má/trán của ảnh mẫu (0 tốn token) và chống ám vàng'
+                },
+                {
+                  id: 'cool_rosy_fair',
+                  label: 'Trắng Hồng',
+                  tip: 'Ép chuẩn làn da trắng hồng hào trong trẻo (Cool-Rosy Fair), khử sạch 100% ánh vàng mật ong/ochre'
+                },
+                {
+                  id: 'neutral_ivory',
+                  label: 'Trắng Ngà 5500K',
+                  tip: 'Da trắng sáng trung tính chuẩn studio 5500K, không ám vàng không ám đỏ'
+                },
+                {
+                  id: 'natural_scene',
+                  label: 'Theo Nắng Cảnh',
+                  tip: 'Cho phép da nhuốm màu nắng chiều/đèn vàng tự do theo bối cảnh'
+                },
+              ] as Array<{ id: SkinToneLockMode; label: string; tip: string }>
+            ).map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => handleChangeSkinToneMode(s.id)}
+                title={s.tip}
+                className={`px-2 py-0.5 rounded text-[10px] font-medium transition-colors border ${
+                  skinToneMode === s.id
+                    ? 'bg-[#222228] text-primary-300 border-primary-500/40 font-semibold'
+                    : 'text-zinc-400 hover:text-zinc-200 border-transparent'
+                }`}
+              >
+                {s.label}
+              </button>
+            ))}
+          </div>
+        </div>
 
         <textarea
           value={parsed.subject}

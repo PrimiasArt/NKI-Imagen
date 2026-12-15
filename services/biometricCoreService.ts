@@ -8,6 +8,8 @@ import {
   BiometricAnchorInput,
   BiometricVerificationResult,
   IdentityLockMode,
+  SkinToneLockMode,
+  MeasuredSkinChroma,
   ImagePromptJson
 } from '../types';
 import {
@@ -36,6 +38,202 @@ import { rateLimitTracker } from './rateLimitService';
 
 const memoryBiometricCache = new Map<string, BiometricProfile>();
 const memoryFaceCropCache = new Map<string, string>();
+const memorySkinChromaCache = new Map<string, MeasuredSkinChroma>();
+
+const STORAGE_KEY_SKIN_TONE_LOCK = 'nki_skin_tone_lock_mode';
+
+export function getActiveSkinToneLockMode(): SkinToneLockMode {
+  if (typeof window === 'undefined') return 'auto_reference';
+  const raw = localStorage.getItem(STORAGE_KEY_SKIN_TONE_LOCK);
+  if (raw === 'cool_rosy_fair' || raw === 'neutral_ivory' || raw === 'natural_scene' || raw === 'auto_reference') {
+    return raw;
+  }
+  return 'auto_reference';
+}
+
+export function setActiveSkinToneLockMode(mode: SkinToneLockMode): void {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(STORAGE_KEY_SKIN_TONE_LOCK, mode);
+    window.dispatchEvent(new CustomEvent('nki_skin_tone_mode_changed', { detail: mode }));
+  } catch {}
+}
+
+/**
+ * Strips hallucinated warm/yellow/golden/honey skin descriptors from legacy scanned profiles
+ * whenever the user locks a fair/rosy or neutral-ivory complexion (or measured reference pixels are fair!).
+ */
+export function stripYellowWarmBiasText(text: string): string {
+  if (!text) return text;
+  return text
+    .replace(/\b(warm\s+golden\s+honey|golden\s+honey|warm\s+honey|golden\s+tan|warm\s+amber|warm\s+olive|sun-kissed\s+golden|warm\s+yellow|golden\s+undertone[s]?|warm\s+undertone[s]?|neutral[-\s]warm)\b/gi, 'fair neutral-rosy')
+    .replace(/\b(Kodak\s+Portra\s+400\s+natural\s+warm\s+skin\s+undertones)\b/gi, 'neutral 5500K daylight color calibration with true-to-reference fair rosy skin tones')
+    .trim();
+}
+
+/**
+ * 0-Token Client-Side CIELAB Facial Skin Chroma Analyzer:
+ * Samples central cheek/forehead skin pixels from a 1:1 cropped face tile (avoiding hair/background borders
+ * and specular/shadow extremes) to objectively measure L* (brightness), a* (rosy pinkness), and b* (yellowness).
+ * Prevents Gemini from applying its default yellow/amber bias onto fair rosy Asian models!
+ */
+export async function measureFaceSkinChromaLocal(faceCropBase64: string): Promise<MeasuredSkinChroma> {
+  const defaultFair: MeasuredSkinChroma = {
+    lightness: 76,
+    redGreenA: 9.5,
+    yellowBlueB: 10.5,
+    isFairCoolOrRosy: true,
+    labelVi: 'Trắng Hồng Tự Nhiên (L*76)',
+    directiveEn:
+      'SKIN CHROMATICITY LOCK (5500K DAYLIGHT CALIBRATED): Fair translucent cool-rosy porcelain-ivory complexion with delicate pink cheek micro-circulation. STRICTLY FORBID yellow cast, sallow ochre/sepia tint, or golden-tan shift.'
+  };
+
+  if (typeof window === 'undefined' || !faceCropBase64) return defaultFair;
+  const fp = getImageFingerprint(faceCropBase64);
+  const cached = memorySkinChromaCache.get(fp);
+  if (cached) return cached;
+
+  try {
+    const img = await loadImageElementFromBase64(faceCropBase64);
+    const size = 64;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return defaultFair;
+
+    ctx.drawImage(img, 0, 0, size, size);
+    const data = ctx.getImageData(0, 0, size, size).data;
+
+    // Sample inner facial oval (x: 28%..72%, y: 26%..74% of 1:1 face crop = forehead, nose bridge, cheeks, chin)
+    let sumL = 0;
+    let sumA = 0;
+    let sumB = 0;
+    let count = 0;
+
+    const srgbToLinear = (c: number) => {
+      const v = c / 255;
+      return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+    };
+    const xyzF = (t: number) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116);
+
+    for (let y = Math.floor(size * 0.26); y <= Math.floor(size * 0.74); y++) {
+      for (let x = Math.floor(size * 0.28); x <= Math.floor(size * 0.72); x++) {
+        const idx = (y * size + x) * 4;
+        const r = data[idx];
+        const g = data[idx + 1];
+        const b = data[idx + 2];
+
+        // Basic skin-candidate gate: filter out dark hair/eyebrows/pupils (luma < 75) and blown highlights (> 248)
+        const luma = 0.299 * r + 0.587 * g + 0.114 * b;
+        if (luma < 80 || luma > 246) continue;
+        // Skin always has R >= G and R > B
+        if (r < g - 4 || r <= b) continue;
+
+        const lr = srgbToLinear(r);
+        const lg = srgbToLinear(g);
+        const lb = srgbToLinear(b);
+
+        // D65 sRGB -> XYZ
+        const X = (lr * 0.4124564 + lg * 0.3575761 + lb * 0.1804375) / 0.95047;
+        const Y = (lr * 0.2126729 + lg * 0.7151522 + lb * 0.0721750) / 1.0;
+        const Z = (lr * 0.0193339 + lg * 0.1191920 + lb * 0.9503041) / 1.08883;
+
+        const fx = xyzF(X);
+        const fy = xyzF(Y);
+        const fz = xyzF(Z);
+
+        const L = 116 * fy - 16;
+        const aStar = 500 * (fx - fy);
+        const bStar = 200 * (fy - fz);
+
+        sumL += L;
+        sumA += aStar;
+        sumB += bStar;
+        count++;
+      }
+    }
+
+    if (count < 25) return defaultFair;
+
+    const L = Math.round((sumL / count) * 10) / 10;
+    const a = Math.round((sumA / count) * 10) / 10;
+    const b = Math.round((sumB / count) * 10) / 10;
+
+    // Fair / Rosy classification: L* >= 64 and yellow-to-pink ratio (b/a) is moderate (< 1.85) or L* >= 71
+    const isFairCoolOrRosy = L >= 68 || (L >= 62 && b <= Math.max(17.5, a * 1.75));
+
+    let labelVi = `Tự Nhiên (L*${Math.round(L)})`;
+    let directiveEn = `SKIN CHROMATICITY LOCK: Match reference skin brightness (CIELAB L*=${Math.round(L)}) with balanced neutral 5500K daylight white balance; avoid artificial yellow/orange color cast.`;
+
+    if (isFairCoolOrRosy) {
+      if (a >= 7.5 || b < 14) {
+        labelVi = `Trắng Hồng Chuẩn Mẫu (L*${Math.round(L)})`;
+        directiveEn = `SKIN CHROMATICITY LOCK (MEASURED CIELAB L*=${Math.round(L)}, Rosy-Fair): Fair luminous cool-pink rosy ivory complexion matching Image 1. Enforce strict 5500K neutral daylight white balance on skin; ZERO yellow cast, ZERO sallow ochre/golden-honey tint, ZERO warm orange skin shift.`;
+      } else {
+        labelVi = `Trắng Sáng Ngà (L*${Math.round(L)})`;
+        directiveEn = `SKIN CHROMATICITY LOCK (MEASURED CIELAB L*=${Math.round(L)}, Neutral-Ivory): Clean fair neutral-ivory alabaster skin matching Image 1. Enforce strict 5500K neutral white balance; ZERO yellow/sepia/amber skin cast.`;
+      }
+    }
+
+    const measured: MeasuredSkinChroma = {
+      lightness: L,
+      redGreenA: a,
+      yellowBlueB: b,
+      isFairCoolOrRosy,
+      labelVi,
+      directiveEn
+    };
+    memorySkinChromaCache.set(fp, measured);
+    return measured;
+  } catch {
+    return defaultFair;
+  }
+}
+
+export function resolveSkinToneDirective(
+  mode: SkinToneLockMode,
+  measured?: MeasuredSkinChroma | null
+): { directive: string; negativeAdditions: string; cleanBias: boolean } {
+  if (mode === 'cool_rosy_fair') {
+    return {
+      directive:
+        'SKIN TONE OVERRIDE (FAIR COOL-ROSY): Render fair luminous cool-pink rosy alabaster skin (trắng hồng tự nhiên) with subtle pink cheek vitality under calibrated 5500K neutral daylight white balance. STRICTLY FORBID yellow skin cast, sallow ochre/amber tint, or golden-tan shift.',
+      negativeAdditions: 'yellow skin cast, sallow skin, jaundiced yellow tint, orange tan, warm sepia skin, muddy amber midtones',
+      cleanBias: true
+    };
+  }
+  if (mode === 'neutral_ivory') {
+    return {
+      directive:
+        'SKIN TONE OVERRIDE (FAIR NEUTRAL IVORY): Render clean fair neutral-ivory complexion under calibrated 5500K studio daylight white balance with accurate neutral highlights and zero yellow/amber color cast.',
+      negativeAdditions: 'yellow skin cast, sallow ochre skin, orange color cast, sepia tint',
+      cleanBias: true
+    };
+  }
+  if (mode === 'auto_reference') {
+    if (measured) {
+      return {
+        directive: measured.directiveEn,
+        negativeAdditions: measured.isFairCoolOrRosy
+          ? 'yellow skin cast, sallow ochre skin, warm golden-tan shift, sepia color cast'
+          : 'jaundiced yellow color cast, unnatural orange skin tint',
+        cleanBias: measured.isFairCoolOrRosy
+      };
+    }
+    return {
+      directive:
+        'SKIN CHROMATICITY LOCK: Replicate exact skin brightness and cool/neutral undertone from Image 1 under neutral 5500K white balance without adding yellow or amber color cast.',
+      negativeAdditions: 'yellow skin cast, sallow skin, unnatural orange tint',
+      cleanBias: true
+    };
+  }
+  return {
+    directive: '',
+    negativeAdditions: '',
+    cleanBias: false
+  };
+}
 const STORAGE_KEY_BIOMETRIC_CACHE = 'nki_biometric_profiles_cache';
 
 /**
@@ -556,7 +754,7 @@ Return strictly valid JSON with these exact keys:
   "signatureOutfit": "Baseline neutral wardrobe note",
   "colorPalette": "3-4 tones matching skin undertone",
   "distinguishingFeatures": "Permanent invariant marks (exact mole locations, dimples, mild natural asymmetry) or 'None'",
-  "undertone": "True skin undertone filtering out studio lighting cast",
+  "undertone": "True intrinsic skin undertone AFTER neutralizing warm indoor/tungsten lighting cast. Use precise terms like 'Fair cool-rosy ivory', 'Fair neutral alabaster', 'Light neutral-peach', 'Medium neutral', etc. NEVER default to 'Warm golden honey' for fair-skinned East/Southeast Asian models!",
   "faceBox": [80, 180, 720, 820],
   "identityDriftGuards": [
     "2 to 4 strict anti-drift rules preventing AI from genericizing this face, e.g. 'Do NOT sharpen her soft natural cheek fullness into a gaunt hollow face', 'Preserve her rounded nasal tip—do NOT turn into a sharp Westernized nose'"
@@ -639,7 +837,7 @@ export async function analyzeBiometricFaceCore(
       },
       bodyProportions: parsed.bodyProportions,
       distinguishingFeatures: parsed.distinguishingFeatures || 'None',
-      undertone: parsed.undertone || 'Neutral warm',
+      undertone: parsed.undertone || 'Fair neutral-rosy',
       identityDriftGuards: Array.isArray(parsed.identityDriftGuards) ? parsed.identityDriftGuards : [],
       summaryDescriptor:
         parsed.summaryDescriptor ||
@@ -669,7 +867,7 @@ export async function analyzeBiometricFaceCore(
       lips: 'Natural vermilion contour',
       hair: { color: 'Dark', style: 'Natural', length: 'Long', texture: 'Smooth' },
       distinguishingFeatures: 'None',
-      undertone: 'Natural neutral-warm',
+      undertone: 'Fair neutral-rosy',
       summaryDescriptor: `${nameHint || 'Model'}, mid-20s, consistent natural craniofacial proportions`,
       analyzedAt: Date.now()
     };
@@ -851,7 +1049,7 @@ ${FORENSIC_BIOMETRIC_SCHEMA_PROMPT}`;
       },
       bodyProportions: parsed.bodyProportions,
       distinguishingFeatures: parsed.distinguishingFeatures || 'None',
-      undertone: parsed.undertone || 'Neutral warm',
+      undertone: parsed.undertone || 'Fair neutral-rosy',
       identityDriftGuards: Array.isArray(parsed.identityDriftGuards) ? parsed.identityDriftGuards : [],
       summaryDescriptor:
         parsed.summaryDescriptor ||
@@ -1600,12 +1798,14 @@ export function buildSingleBiometricPromptDirective(
   profile: BiometricProfile,
   useReferenceHair = false,
   lockMode: IdentityLockMode = 'face_only',
-  hasMultiViewSheet = false
+  hasMultiViewSheet = false,
+  skinToneDirective = '',
+  cleanYellowBias = true
 ): string {
   const effectiveHairLock = useReferenceHair || lockMode === 'face_hair_body' || lockMode === 'full_continuity';
   const hairRule = effectiveHairLock
     ? `HAIR: Match reference hair (${profile.hair.color}, ${profile.hair.style}, ${profile.hair.length}).`
-    : `HAIR & OUTFIT ISOLATION: Copy ONLY craniofacial anatomy & skin undertone from reference image(s). Ignore reference hairstyle, clothing, accessories, and background—use the scene prompt instead.`;
+    : `HAIR & OUTFIT ISOLATION: Copy ONLY craniofacial anatomy & skin chromaticity from reference image(s). Ignore reference hairstyle, clothing, accessories, and background—use the scene prompt instead.`;
 
   const guards =
     profile.identityDriftGuards && profile.identityDriftGuards.length > 0
@@ -1621,9 +1821,12 @@ export function buildSingleBiometricPromptDirective(
     ? `Image 1 is the primary 0° face crop and Image 2 is a multi-angle sheet of the SAME person (${profile.name}).`
     : `Image 1 is the ground-truth face crop of ${profile.name}.`;
 
+  const rawSummary = cleanYellowBias ? stripYellowWarmBiasText(profile.summaryDescriptor) : profile.summaryDescriptor;
+  const rawUndertone = cleanYellowBias ? stripYellowWarmBiasText(profile.undertone) : profile.undertone;
+
   return `[BIOMETRIC LOCK: ${profile.name}] ${refNote}
-Preserve exact facial identity: ${profile.summaryDescriptor}. Geometry: ${profile.faceShape}; ${profile.jawline}; ${profile.eyes.shape} (${profile.eyes.color}); ${profile.nose}; ${profile.lips}; ${profile.undertone} skin.${marks}
-${hairRule}${guards}`;
+Preserve exact facial identity: ${rawSummary}. Geometry: ${profile.faceShape}; ${profile.jawline}; ${profile.eyes.shape} (${profile.eyes.color}); ${profile.nose}; ${profile.lips}; ${rawUndertone} complexion.${marks}
+${skinToneDirective ? `${skinToneDirective}\n` : ''}${hairRule}${guards}`;
 }
 
 export interface DualBiometricProtocolOptions {

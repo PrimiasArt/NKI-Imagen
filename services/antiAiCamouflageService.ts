@@ -685,9 +685,14 @@ export async function applyAntiAiCamouflage(
 export function sanitizePromptAntiAi(promptText: string): string {
   if (!promptText) return '';
 
-  const aiBannedRegex = /\b(photorealistic|hyperrealistic|ultra-realistic|ultra realistic|hyper realistic|8k|4k resolution|16k|octane render|unreal engine 5|unreal engine|masterpiece|best quality|trending on artstation|flawless skin|plastic skin|porcelain skin|smooth face|perfect face|cinematic lighting|volumetric lighting)\b/gi;
+  const aiBannedRegex = /\b(photorealistic|hyperrealistic|ultra-realistic|ultra realistic|hyper realistic|8k|4k resolution|16k|octane render|unreal engine 5|unreal engine|masterpiece|best quality|trending on artstation|flawless skin|plastic skin|smooth face|perfect face|cinematic lighting|volumetric lighting)\b/gi;
 
-  let sanitized = promptText.replace(aiBannedRegex, '').replace(/\s{2,}/g, ' ').trim();
+  // Replace 'porcelain skin' with organic optical fair-rosy skin phrasing instead of deleting fair-skin brightness!
+  let sanitized = promptText
+    .replace(/\bporcelain\s+skin\b/gi, 'fair translucent rosy-ivory skin with fine natural pores')
+    .replace(aiBannedRegex, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
 
   // Bổ sung các chỉ dẫn nhiếp ảnh tự nhiên nếu chưa có
   if (!/candid|raw photo|film grain|shot on/i.test(sanitized)) {
@@ -707,12 +712,23 @@ export function sanitizePromptJsonAntiAi(
   const profile = CAMERA_PROFILES[camera] || CAMERA_PROFILES.SONY_A7IV;
   const clone = { ...json };
 
-  // Khử từ khóa trong art_style, texture, lighting
-  clone.art_style = 'Authentic Candid Photography, raw unedited documentary photo style';
-  clone.texture = 'Tactile real-world surfaces, subtle micro-texture, fine natural details';
-  clone.skin_texture = 'Natural human skin with subtle visible pores, micro-imperfections, fine peach fuzz, authentic unretouched skin tone';
-  clone.lighting = 'Natural ambient environment lighting, subtle diffused light falloff, zero artificial render glow';
-  clone.camera_angle = `Eye-level natural framing, shot on ${profile.name}`;
+  // Khử từ khóa bẫy AI nhưng BẢO TOÀN ý định ánh sáng, góc máy và tông da trắng hồng/trung tính của người dùng
+  clone.art_style = clone.art_style
+    ? sanitizePromptAntiAi(clone.art_style)
+    : 'Authentic Candid Photography, raw unedited optical photo style';
+  clone.texture = clone.texture
+    ? sanitizePromptAntiAi(clone.texture)
+    : 'Tactile real-world surfaces, subtle micro-texture, fine natural details';
+  const preservesFairRosy = /rosy|trắng hồng|alabaster|ivory|fair|cool-pink|5500K/i.test(clone.skin_texture || '');
+  clone.skin_texture = preservesFairRosy
+    ? `${sanitizePromptAntiAi(clone.skin_texture)}, visible fine pores, calibrated 5500K neutral white balance, zero yellow cast`
+    : 'Natural human skin with subtle visible pores, fine peach fuzz, calibrated 5500K neutral skin tone without yellow cast';
+  clone.lighting = clone.lighting
+    ? sanitizePromptAntiAi(clone.lighting)
+    : 'Natural 5500K diffused daylight, subtle organic light falloff, zero artificial render glow';
+  clone.camera_angle = clone.camera_angle
+    ? `${clone.camera_angle.replace(/,\s*shot on .+$/i, '')}, shot on ${profile.name}`
+    : `Eye-level natural framing, shot on ${profile.name}`;
 
   return clone;
 }
