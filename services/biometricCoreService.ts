@@ -594,7 +594,7 @@ export async function buildCompositeBiometricSheet(
  * Indexes an entire album (even 40-60 photos!) with ultra-low token usage:
  * - Already-indexed photos (by fingerprint) cost 0 tokens.
  * - Unindexed photos are locally measured for `faceBox` & `cleanScore` (0 tokens),
- *   and grouped into 20-photo Contact Sheet Grids sent to `gemini-2.5-flash-lite`
+ *   and grouped into 20-photo Contact Sheet Grids sent to `gemini-3.5-flash-lite`
  *   (~258 tokens per 20 photos!) to classify exact head angle & precise faceBox.
  */
 export async function indexPersonaPhotoAlbum(
@@ -670,7 +670,7 @@ Return ONLY a compact JSON array, e.g. [{"i":0,"a":"front_id","f":"close_up","c"
           contents: { parts: [inlineSheet, { text: prompt }] },
           config: { responseMimeType: 'application/json', safetySettings: STUDIO_PERMISSIVE_SAFETY_SETTINGS }
         }),
-        ['gemini-2.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.0-flash']
+        ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-4-hydrogen']
       );
 
       const usedTokens = (res as any)?.usageMetadata?.totalTokenCount || 420;
@@ -798,7 +798,7 @@ export async function analyzeBiometricFaceCore(
         },
         config: { responseMimeType: 'application/json', safetySettings: STUDIO_PERMISSIVE_SAFETY_SETTINGS }
       }),
-      ['gemini-2.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.0-flash']
+      ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-4-hydrogen']
     );
 
     const usedTokens = (response as any)?.usageMetadata?.totalTokenCount || 550;
@@ -1009,7 +1009,7 @@ ${FORENSIC_BIOMETRIC_SCHEMA_PROMPT}`;
         contents: { parts: [inlineGrid, { text: promptText }] },
         config: { responseMimeType: 'application/json', safetySettings: STUDIO_PERMISSIVE_SAFETY_SETTINGS }
       }),
-      [config.analysisModel || 'gemini-2.5-flash', 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash']
+      [config.analysisModel || 'gemini-4-hydrogen', 'gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.5-flash-lite']
     );
 
     const usedTokens = (response as any)?.usageMetadata?.totalTokenCount || 720;
@@ -1465,7 +1465,7 @@ export async function generateSyntheticBiometricAnchor(options: {
 
   const client = getGeminiClient();
   const aspectRatio = preset?.aspectRatio || (customRequest?.toLowerCase().includes('toàn thân') ? '3:4' : '1:1');
-  const modelsToTry = [model, 'gemini-3.1-flash-lite-image', 'gemini-3.1-flash-image', 'gemini-2.5-flash-image'].filter(
+  const modelsToTry = [model, 'gemini-nano-banana-2.1', 'gemini-3.1-flash-lite-image'].filter(
     (m, i, arr) => arr.indexOf(m) === i
   );
 
@@ -1514,7 +1514,7 @@ export async function generateSyntheticBiometricAnchor(options: {
 // ============================================================================
 
 /**
- * On-demand 1-click Face Verification (~400 tokens on gemini-2.5-flash-lite).
+ * On-demand 1-click Face Verification (~400 tokens on gemini-3.5-flash-lite).
  * Compares a generated photo against the persona's 1:1 Face Crop.
  */
 export async function verifyBiometricSimilarity(
@@ -1544,7 +1544,7 @@ Return strictly JSON:
       contents: { parts: [pRef, pGen, { text: prompt }] },
       config: { responseMimeType: 'application/json', safetySettings: STUDIO_PERMISSIVE_SAFETY_SETTINGS }
     }),
-    ['gemini-2.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.0-flash']
+    ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-4-hydrogen']
   );
 
   const usedTokens = (res as any)?.usageMetadata?.totalTokenCount || 480;
@@ -1566,7 +1566,7 @@ Return strictly JSON:
 
 /**
  * 2-Stage Telephoto Face Pass (Surgical ROI Face Restoration for Wide / Full-Body Shots):
- * 1. Detects the subject's head ROI in the generated image (using `gemini-2.5-flash-lite` or native FaceDetector).
+ * 1. Detects the subject's head ROI in the generated image (using `gemini-3.5-flash-lite` or native FaceDetector).
  * 2. Crops a square head-and-shoulders patch from the generated image.
  * 3. Sends [Canonical 1:1 Face Anchor, Generated Head Patch] to Gemini Image to restore 85mm facial likeness
  *    while preserving exact lighting direction, skin color cast, head tilt, hair seam, and collar/background!

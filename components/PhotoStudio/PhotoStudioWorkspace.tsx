@@ -356,7 +356,7 @@ export const PhotoStudioWorkspace: React.FC<PhotoStudioWorkspaceProps> = ({
   const [expandRatio, setExpandRatio] = useState<string>('16:9');
   const [expandPrompt, setExpandPrompt] = useState<string>('');
   const [bgPrompt, setBgPrompt] = useState<string>('');
-  const [selectedModel, setSelectedModel] = useState<string>('gemini-3.1-flash-lite-image');
+  const [selectedModel, setSelectedModel] = useState<string>('gemini-nano-banana-2.1');
   const [availableModels, setAvailableModels] = useState<ImageModelOption[]>([]);
 
   const [isAiLoading, setIsAiLoading] = useState<boolean>(false);

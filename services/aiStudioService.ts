@@ -43,7 +43,7 @@ export const runGenerativeFill = async (
     'gemini-3.1-flash-lite-image',
     'gemini-3.1-flash-image',
     'gemini-3-pro-image',
-    'gemini-2.5-flash-image'
+    'gemini-nano-banana-2.1'
   ].filter((m, idx, arr) => arr.indexOf(m) === idx);
 
   // Compress images to avoid payload / token overflow
@@ -135,7 +135,7 @@ export const runMagicEraser = async (
     'gemini-3.1-flash-lite-image',
     'gemini-3.1-flash-image',
     'gemini-3-pro-image',
-    'gemini-2.5-flash-image'
+    'gemini-nano-banana-2.1'
   ].filter((m, idx, arr) => arr.indexOf(m) === idx);
 
   const compressedBase = await compressBase64Image(baseImage);
@@ -224,7 +224,7 @@ export const runMagicExpand = async (
     'gemini-3.1-flash-lite-image',
     'gemini-3.1-flash-image',
     'gemini-3-pro-image',
-    'gemini-2.5-flash-image'
+    'gemini-nano-banana-2.1'
   ].filter((m, idx, arr) => arr.indexOf(m) === idx);
 
   const compressedBase = await compressBase64Image(baseImage);
@@ -309,7 +309,7 @@ export const runBackgroundReplace = async (
     'gemini-3.1-flash-lite-image',
     'gemini-3.1-flash-image',
     'gemini-3-pro-image',
-    'gemini-2.5-flash-image'
+    'gemini-nano-banana-2.1'
   ].filter((m, idx, arr) => arr.indexOf(m) === idx);
 
   const compressedBase = await compressBase64Image(baseImage);

@@ -93,7 +93,7 @@ export const CharacterVaultModal: React.FC<CharacterVaultModalProps> = ({
   const [albumFilter, setAlbumFilter] = useState<'all' | 'pinned' | 'front' | 'oblique' | 'profile' | 'body'>('all');
   const [selectedAnchorPresetId, setSelectedAnchorPresetId] = useState<string>('head_front_id');
   const [customAnchorRequest, setCustomAnchorRequest] = useState<string>('');
-  const [anchorEngineModel, setAnchorEngineModel] = useState<string>('gemini-3.1-flash-lite-image');
+  const [anchorEngineModel, setAnchorEngineModel] = useState<string>('gemini-nano-banana-2.1');
   const [isGeneratingAnchor, setIsGeneratingAnchor] = useState<boolean>(false);
   const [generatedCandidates, setGeneratedCandidates] = useState<
     Array<{

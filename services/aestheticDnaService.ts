@@ -85,7 +85,7 @@ Output STRICT JSON with format:
   }
 
   const response = await client.models.generateContent({
-    model: 'gemini-2.5-flash',
+    model: 'gemini-4-hydrogen',
     contents: parts,
     config: {
       responseMimeType: 'application/json'

@@ -106,7 +106,7 @@ Output ONLY the generated binary mask image.`;
   parts.push({ text: instructionsText });
 
   const response = await callWithRetry(() => client.models.generateContent({
-    model: 'gemini-2.5-flash-image',
+    model: 'gemini-nano-banana-2.1',
     contents: { parts }
   }), 3, 2000);
 

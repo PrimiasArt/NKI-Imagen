@@ -3272,7 +3272,7 @@ const App: React.FC = () => {
   const [useOriginalAspectRatio, setUseOriginalAspectRatio] = useState<boolean>(false);
   const [selectedPreset, setSelectedPreset] = useState<string>('');
   const [jsonBeforePreset, setJsonBeforePreset] = useState<string | null>(null);
-  const [selectedModel, setSelectedModel] = useState<string>('gemini-3.1-flash-lite-image');
+  const [selectedModel, setSelectedModel] = useState<string>('gemini-nano-banana-2.1');
 
   // Google Gemini API Key state for standalone operation
   const [isApiKeyModalOpen, setIsApiKeyModalOpen] = useState(false);
@@ -3629,6 +3629,12 @@ const App: React.FC = () => {
   const [poseRefFaceImage1, setPoseRefFaceImage1] = useState<string | null>(null);
   const [poseRefFaceImage2, setPoseRefFaceImage2] = useState<string | null>(null);
   const [usePoseReferenceHair, setUsePoseReferenceHair] = useState<boolean>(false);
+  const [poseContinuityLock, setPoseContinuityLock] = useState<{ hair: boolean; outfit: boolean; accessories: boolean; background: boolean }>({
+    hair: true,
+    outfit: true,
+    accessories: true,
+    background: true
+  });
   const [poseCustomPrompt, setPoseCustomPrompt] = useState<string>('');
   const [poseDetails, setPoseDetails] = useState<string>('');
   const [poseVariants, setPoseVariants] = useState<ImagePromptJson[]>([]);
@@ -4238,9 +4244,10 @@ const App: React.FC = () => {
 
   const handleClearImage = () => { setUploadedImage(null); setJsonResult(null); setImageURLInput(''); setOriginalImageDimensions(null); setShowRefineInput(false); setRefinePrompt(''); };
   
-  const handleGenerateImage = async () => {
+  const handleGenerateImage = async (overrideJsonInput?: unknown) => {
       try {
-          let parsed = JSON.parse(jsonInput);
+          // Accept a freshly rephrased JSON directly (avoids React stale-closure re-sending the OLD prompt)
+          let parsed = JSON.parse(typeof overrideJsonInput === 'string' ? overrideJsonInput : jsonInput);
 
           // Resolve unified Biometric Core persona (from slot or active Consistency Lock)
           const effectivePersona = !isMultiCharacter
@@ -4434,7 +4441,7 @@ const App: React.FC = () => {
                       faceImageBase64: faceClean,
                       maleFaceBase64: maleFaceClean,
                       femaleFaceBase64: femaleFaceClean,
-                      useReferenceHair: usePoseReferenceHair,
+                      useReferenceHair: poseContinuityLock.hair ? false : usePoseReferenceHair,
                       isDualCharacter: isPoseMultiCharacter,
                       model: selectedModel,
                       face1Profile,
@@ -4442,7 +4449,9 @@ const App: React.FC = () => {
                       face1Name,
                       face2Name,
                       dualPairing: poseDualPairing,
-                      antiBleedLock: poseDualAntiBleedLock
+                      antiBleedLock: poseDualAntiBleedLock,
+                       continuityReferenceBase64: m[2],
+                       continuityLock: poseContinuityLock
                   });
                   return { imgs, index: i, variantJson };
                 },
@@ -4977,6 +4986,22 @@ const App: React.FC = () => {
     setActiveTab(AppMode.POSE_VARIANTS);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+
+  // Auto-match the Change-Pose output frame to the base photo's aspect ratio (prevents cropped legs / re-tailored outfits)
+  useEffect(() => {
+    if (!poseBaseImage) return;
+    const img = new Image();
+    img.onload = () => {
+      const r = (img.naturalWidth || 1) / (img.naturalHeight || 1);
+      const opts: Array<[string, number]> = [['1:1', 1], ['3:4', 0.75], ['4:3', 4 / 3], ['9:16', 9 / 16], ['16:9', 16 / 9]];
+      let best = opts[0];
+      for (const o of opts) {
+        if (Math.abs(Math.log(r / o[1])) < Math.abs(Math.log(r / best[1]))) best = o;
+      }
+      setPoseAspectRatio(best[0]);
+    };
+    img.src = poseBaseImage;
+  }, [poseBaseImage]);
 
   const handleUseInCompose = (src: string) => {
     const base64 = src.split(',')[1];
@@ -6136,9 +6161,7 @@ const App: React.FC = () => {
                         const nextStr = JSON.stringify(rephrased, null, 2);
                         updateJsonInput(nextStr);
                         showCleanToast("Đã chuyển sang ngôn ngữ nhiếp ảnh Thời Trang / Resort Swimwear!");
-                        setTimeout(() => {
-                          handleGenerateImage();
-                        }, 120);
+                        handleGenerateImage(nextStr);
                       } catch {
                         showCleanToast("Hãy kiểm tra lại cấu trúc prompt trước khi thử lại.");
                       }
@@ -7923,7 +7946,36 @@ const App: React.FC = () => {
                                                 onChange={(e) => setUsePoseReferenceHair(e.target.checked)}
                                                 className="w-4 h-4 rounded border-white/20 bg-white/5 text-primary-500 focus:ring-primary-500"
                                             />
-                                            <label htmlFor="poseHairRef" className="text-[10px] font-black text-white/40 uppercase tracking-wider cursor-pointer">Inherit Reference Hair</label>
+                                            <label htmlFor="poseHairRef" className="text-[10px] font-black text-white/40 uppercase tracking-wider cursor-pointer">Lấy tóc từ ảnh Kho Mẫu (khi tắt khóa tóc)</label>
+                                        </div>
+
+                                        <div className="px-1 pt-1 space-y-1.5">
+                                            <div className="flex items-center justify-between">
+                                                <span className="text-[10px] font-black text-white/40 uppercase tracking-wider">Khóa liên tục từ ảnh gốc</span>
+                                                <span className="text-[9px] font-mono text-primary-300">CHỈ ĐỔI DÁNG</span>
+                                            </div>
+                                            <div className="grid grid-cols-2 gap-1.5">
+                                                {([
+                                                    ['hair', 'Kiểu tóc'],
+                                                    ['outfit', 'Trang phục'],
+                                                    ['accessories', 'Phụ kiện'],
+                                                    ['background', 'Bối cảnh & ánh sáng']
+                                                ] as Array<[keyof typeof poseContinuityLock, string]>).map(([key, label]) => (
+                                                    <button
+                                                        key={key}
+                                                        type="button"
+                                                        onClick={() => setPoseContinuityLock(prev => ({ ...prev, [key]: !prev[key] }))}
+                                                        className={`py-1.5 px-2 rounded-lg text-[10px] font-semibold border transition-colors text-left ${
+                                                            poseContinuityLock[key]
+                                                                ? 'bg-primary-500/15 text-primary-200 border-primary-500/40'
+                                                                : 'bg-white/[0.03] text-white/40 border-white/10'
+                                                        }`}
+                                                        title={poseContinuityLock[key] ? `Đang khóa ${label} giống 100% ảnh gốc` : `Cho phép AI thay đổi ${label}`}
+                                                    >
+                                                        {poseContinuityLock[key] ? '● ' : '○ '}{label}
+                                                    </button>
+                                                ))}
+                                            </div>
                                         </div>
                                     </div>
                                 </div>

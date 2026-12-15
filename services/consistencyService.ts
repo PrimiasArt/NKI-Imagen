@@ -629,7 +629,7 @@ Return ONLY valid JSON matching this exact structure:
 }`;
 
     const response = await callWithRetry(() => client.models.generateContent({
-      model: config.analysisModel || 'gemini-2.5-flash',
+      model: config.analysisModel || 'gemini-4-hydrogen',
       contents: {
         parts: [inlineData, { text: promptText }]
       }

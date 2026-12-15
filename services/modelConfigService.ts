@@ -19,8 +19,8 @@ export interface StudioModelConfig {
 const STORAGE_KEY_STUDIO_CONFIG = 'nki_studio_model_config';
 
 export const DEFAULT_STUDIO_CONFIG: StudioModelConfig = {
-  studioModel: 'gemini-3.1-flash-image', // High quality, fast, native image generation
-  analysisModel: 'gemini-2.5-flash',
+  studioModel: 'gemini-nano-banana-2.1', // Nano Banana 2.1 (Oct 2026): best character consistency at Lite-level price
+  analysisModel: 'gemini-4-hydrogen',
   maxDimension: 1536, // Sharp HD (fixes 480px blurriness)
   jpegQuality: 0.92,
   upscaleModel: 'gemini-3-pro-image',
@@ -32,37 +32,35 @@ export const DEFAULT_STUDIO_CONFIG: StudioModelConfig = {
 
 export const AVAILABLE_STUDIO_MODELS = [
   {
+    id: 'gemini-nano-banana-2.1',
+    label: 'Nano Banana 2.1 (Khuyên dùng · Mới nhất)',
+    description: 'Thế hệ 10/2026: bám nhân vật & trang phục tốt nhất, 1K/2K/4K, giá ngang bản Lite'
+  },
+  {
     id: 'gemini-3-pro-image',
-    label: 'Pro 3 Image (Paid Tier)',
+    label: 'Pro 3 Image (Nano Banana Pro)',
     description: 'Chất lượng cao nhất, sắc nét 2K/4K, chi tiết vải và tóc chân thực nhất'
   },
   {
     id: 'gemini-3.1-flash-image',
-    label: 'Flash 3.1 Image (Khuyên dùng)',
-    description: 'Cân bằng hoàn hảo giữa tốc độ nhanh và độ sắc nét cao'
+    label: 'Flash 3.1 Image (Nano Banana 2)',
+    description: 'Cân bằng tốc độ và độ sắc nét'
   },
   {
     id: 'gemini-3.1-flash-lite-image',
-    label: 'Flash 3.1 Lite Image',
-    description: 'Tốc độ siêu nhanh, tiêu thụ ít token'
-  },
-  {
-    id: 'imagen-3.0-generate-002',
-    label: 'Google Imagen 3 (HQ)',
-    description: 'Độ chân thực hình ảnh quang học cao cấp'
-  },
-  {
-    id: 'gemini-2.5-flash-image',
-    label: 'Flash 2.5 Image',
-    description: 'Mô hình thế hệ trước'
+    label: 'Flash 3.1 Lite Image (Nano Banana 2 Lite)',
+    description: 'Tốc độ siêu nhanh, chỉ 1K'
   }
 ];
 
 export const AVAILABLE_ANALYSIS_MODELS = [
-  { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash', description: 'Phân tích đa phương thức nhanh và chuẩn xác' },
-  { id: 'gemini-3.1-flash', label: 'Gemini 3.1 Flash', description: 'Mô hình tư duy phân tích thế hệ mới' },
-  { id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro', description: 'Phân tích chiều sâu cho bài toán phức tạp' }
+  { id: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen (Khuyên dùng)', description: 'Thế hệ 4 mới nhất, có Free Tier, phân tích đa phương thức chính xác' },
+  { id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash', description: 'Flash thế hệ 3 mạnh nhất, tốc độ cao' },
+  { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite', description: 'Siêu nhanh, tiết kiệm token nhất' }
 ];
+
+const RETIRED_ANALYSIS_MODEL_PATTERN = /^gemini-(2\.0|2\.5|3\.1-flash$|3\.5-flash$)/i;
+const RETIRED_STUDIO_MODEL_PATTERN = /^(imagen-|gemini-2\.0-|gemini-2\.5-flash-image)/i;
 
 export const RESOLUTION_OPTIONS = [
   { value: 2048, label: 'Siêu Nét 2K (2048px)', description: 'Chất lượng tối đa, vải vóc và vân da sắc nét tuyệt đối' },
@@ -75,7 +73,25 @@ export function getStudioModelConfig(): StudioModelConfig {
   try {
     const raw = localStorage.getItem(STORAGE_KEY_STUDIO_CONFIG);
     if (!raw) return DEFAULT_STUDIO_CONFIG;
-    return { ...DEFAULT_STUDIO_CONFIG, ...JSON.parse(raw) };
+    const merged: StudioModelConfig = { ...DEFAULT_STUDIO_CONFIG, ...JSON.parse(raw) };
+    // v4.7.0 auto-migration: retired Gemini 2.x / Imagen 3 selections → current-generation models
+    let migrated = false;
+    if (!merged.analysisModel || RETIRED_ANALYSIS_MODEL_PATTERN.test(merged.analysisModel)) {
+      merged.analysisModel = DEFAULT_STUDIO_CONFIG.analysisModel;
+      migrated = true;
+    }
+    if (!merged.studioModel || RETIRED_STUDIO_MODEL_PATTERN.test(merged.studioModel)) {
+      merged.studioModel = DEFAULT_STUDIO_CONFIG.studioModel;
+      migrated = true;
+    }
+    if (merged.upscaleModel && RETIRED_STUDIO_MODEL_PATTERN.test(merged.upscaleModel)) {
+      merged.upscaleModel = DEFAULT_STUDIO_CONFIG.upscaleModel;
+      migrated = true;
+    }
+    if (migrated) {
+      try { localStorage.setItem(STORAGE_KEY_STUDIO_CONFIG, JSON.stringify(merged)); } catch {}
+    }
+    return merged;
   } catch (e) {
     console.warn('Failed to parse studio model config:', e);
     return DEFAULT_STUDIO_CONFIG;

@@ -185,7 +185,7 @@ ${JSON.stringify(currentJson, null, 2)}
 Enrich and return the updated JSON with all 12 keys filled with highest quality cinematic detail.`;
 
   const response = await client.models.generateContent({
-    model: 'gemini-2.5-flash',
+    model: 'gemini-4-hydrogen',
     contents: prompt,
     config: {
       systemInstruction,

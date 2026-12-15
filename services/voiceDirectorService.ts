@@ -50,7 +50,7 @@ Spoken Director Command:
 Update the JSON according to this command and return the JSON response.`;
 
   const response = await client.models.generateContent({
-    model: 'gemini-2.5-flash',
+    model: 'gemini-4-hydrogen',
     contents: prompt,
     config: {
       systemInstruction,

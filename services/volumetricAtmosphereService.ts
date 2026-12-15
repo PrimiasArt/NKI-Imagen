@@ -145,7 +145,7 @@ Output ONLY the resulting atmospheric composite photograph.`;
     'gemini-3.1-flash-image',
     'gemini-3-pro-image',
     'gemini-3.1-flash-lite-image',
-    'gemini-2.5-flash-image'
+    'gemini-nano-banana-2.1'
   ].filter((m, idx, arr) => arr.indexOf(m) === idx);
 
   let lastError: any = null;

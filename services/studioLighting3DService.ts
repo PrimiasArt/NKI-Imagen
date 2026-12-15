@@ -510,7 +510,7 @@ export async function runAiStudioRelighting(
     model,
     'gemini-3-pro-image',
     'gemini-3.1-flash-image',
-    'gemini-2.5-flash-image'
+    'gemini-nano-banana-2.1'
   ].filter((m, idx, arr) => arr.indexOf(m) === idx);
 
   const compressedBase = await compressBase64Image(baseImageSrc);
