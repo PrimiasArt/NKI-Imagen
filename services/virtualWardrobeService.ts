@@ -1,4 +1,4 @@
-import { getGeminiClient, compressBase64Image, prepareInlineData, callWithRetry, trackRequest } from './geminiService';
+import { getGeminiClient, compressBase64Image, prepareInlineData, callWithRetry, trackRequest, STUDIO_PERMISSIVE_SAFETY_SETTINGS } from './geminiService';
 import { getStudioModelConfig } from './modelConfigService';
 
 export type WardrobeCategory = 'haute_couture' | 'cyberpunk' | 'traditional' | 'streetwear' | 'tactical';
@@ -134,7 +134,8 @@ Output ONLY the final photorealistic image with the new outfit.`;
     try {
       const response = await callWithRetry(() => client.models.generateContent({
         model,
-        contents: { parts }
+        contents: { parts },
+        config: { safetySettings: STUDIO_PERMISSIVE_SAFETY_SETTINGS }
       }), 2, 2000);
 
       const candidate = response.candidates?.[0];

@@ -8,7 +8,7 @@
  *    content (hands, accessories, clothes, hair, facial features) at mask boundaries.
  */
 
-import { getGeminiClient, prepareInlineData, callWithRetry, getStandardAspectRatio } from './geminiService';
+import { getGeminiClient, prepareInlineData, callWithRetry, getStandardAspectRatio, STUDIO_PERMISSIVE_SAFETY_SETTINGS } from './geminiService';
 import { trackRequest } from './geminiService';
 
 export interface InpaintingOptions {
@@ -301,7 +301,8 @@ Output the single completed image with the localized modification cleanly integr
         imageConfig: {
           aspectRatio: standardAspect,
           imageSize: "2K" // 2K provides high fidelity for localized edits
-        }
+        },
+        safetySettings: STUDIO_PERMISSIVE_SAFETY_SETTINGS
       };
 
       const response = await callWithRetry(() => client.models.generateContent({

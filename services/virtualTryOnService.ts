@@ -6,7 +6,7 @@
  */
 
 import { GoogleGenAI } from '@google/genai';
-import { getGeminiClient, callWithRetry, trackRequest, prepareInlineData } from './geminiService';
+import { getGeminiClient, callWithRetry, trackRequest, prepareInlineData, STUDIO_PERMISSIVE_SAFETY_SETTINGS } from './geminiService';
 
 export type GarmentCategory = 'upper_body' | 'lower_body' | 'dresses' | 'outerwear' | 'auto';
 export type FitStyle = 'regular' | 'oversized' | 'slim_fit';
@@ -220,7 +220,8 @@ export async function performVirtualTryOn(options: VirtualTryOnExecutionOptions)
       const config: any = {
         imageConfig: {
           imageSize: "2K"
-        }
+        },
+        safetySettings: STUDIO_PERMISSIVE_SAFETY_SETTINGS
       };
 
       const response = await callWithRetry(() => client.models.generateContent({

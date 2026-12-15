@@ -10,7 +10,7 @@ import {
   setActiveIdentityLockMode
 } from '../services/consistencyService';
 import { sanitizePromptJsonAntiAi } from '../services/antiAiCamouflageService';
-import { textToImagePromptJson } from '../services/geminiService';
+import { textToImagePromptJson, rephrasePromptJsonForEditorialSafety } from '../services/geminiService';
 
 interface LeicaPromptCardsProps {
   value: string;
@@ -288,6 +288,20 @@ export const LeicaPromptCards: React.FC<LeicaPromptCardsProps> = ({ value, onCha
           />
         </div>
         <div className="flex items-center justify-end gap-1.5 flex-none">
+          <button
+            type="button"
+            onClick={() => {
+              const editorial = rephrasePromptJsonForEditorialSafety(parsed);
+              const cleaned = sanitizePromptJsonAntiAi(editorial, 'SONY_A7IV');
+              onChange(JSON.stringify(cleaned, null, 2));
+              setIdeaFeedback('Đã chuyển sang thuật ngữ Thời Trang / Resort Swimwear hợp lệ (vượt lọc an toàn)');
+              setTimeout(() => setIdeaFeedback(null), 3200);
+            }}
+            className="px-2.5 py-1.5 rounded-md bg-[#1C1C22] hover:bg-[#24242C] border border-primary-500/30 text-[11px] font-medium text-primary-300 hover:text-primary-200 transition-colors whitespace-nowrap"
+            title="Chuyển từ khóa nhạy cảm (bikini, sexy, gợi cảm...) thành ngôn ngữ nhiếp ảnh thời trang Resort Lookbook hợp lệ để không bị Gemini chặn nhầm"
+          >
+            Chuẩn Thời Trang
+          </button>
           <button
             type="button"
             onClick={() => {

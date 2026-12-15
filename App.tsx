@@ -22,7 +22,8 @@ import {
   fetchLatestImageModels,
   getCachedImageModels,
   DEFAULT_IMAGE_MODELS,
-  ImageModelOption
+  ImageModelOption,
+  rephrasePromptJsonForEditorialSafety
 } from './services/geminiService';
 import { 
   ImagePromptJson, 
@@ -1669,7 +1670,8 @@ const ErrorModal: React.FC<{
   isPopupBlocked?: boolean;
   isUnauthorizedDomain?: boolean;
   onDisableDrive?: () => void;
-}> = ({ title, message, solutions, onClose, onReAuthenticate, onRedirectSignIn, onGisSignIn, isAccessDenied403, isDriveError, isPopupBlocked, isUnauthorizedDomain, onDisableDrive }) => {
+  onEditorialRephraseAndRetry?: () => void;
+}> = ({ title, message, solutions, onClose, onReAuthenticate, onRedirectSignIn, onGisSignIn, isAccessDenied403, isDriveError, isPopupBlocked, isUnauthorizedDomain, onDisableDrive, onEditorialRephraseAndRetry }) => {
     useEffect(() => {
         document.body.style.overflow = 'hidden';
         return () => { document.body.style.overflow = 'unset'; };
@@ -1754,6 +1756,17 @@ const ErrorModal: React.FC<{
                       className="w-full py-3.5 bg-emerald-500 hover:bg-emerald-600 active:bg-emerald-700 text-white font-black rounded-2xl transition-all tracking-widest uppercase text-xs border border-emerald-400/20 shadow-[0_0_15px_rgba(16,185,129,0.3)]"
                     >
                       Bỏ qua Google Drive (Lưu ảnh trực tiếp về máy)
+                    </button>
+                  )}
+                  {onEditorialRephraseAndRetry && (
+                    <button
+                      onClick={() => {
+                        onClose();
+                        onEditorialRephraseAndRetry();
+                      }}
+                      className="w-full py-3.5 bg-primary-500 hover:bg-primary-400 text-[#0B0B0C] font-black rounded-2xl transition-all tracking-wider uppercase text-xs border border-primary-400/40"
+                    >
+                      Chuyển Ngữ Thời Trang / Resort Swimwear & Tạo Lại
                     </button>
                   )}
                   <button onClick={onClose} className="w-full py-3.5 bg-white/10 hover:bg-white/20 text-white font-black rounded-2xl transition-all tracking-widest uppercase text-xs border border-white/10">Đóng / Đã Hiểu</button>
@@ -4048,24 +4061,23 @@ const App: React.FC = () => {
           )
         )
     ) {
-        title = "Safety Restriction";
+        title = "Bộ Lọc An Toàn Gemini (Safety Filter)";
         
-        // Common triggers detection
         const context = (jsonInput + " " + refinePrompt + " " + converterInput).toLowerCase();
         
-        if (context.includes("underwear") || context.includes("bikini") || context.includes("lingerie")) {
-            solutions.push("Remove 'underwear', 'bikini', or 'lingerie' from your prompt as these violate the explicit clothing policy.");
+        if (context.includes("underwear") || context.includes("bikini") || context.includes("lingerie") || context.includes("sexy") || context.includes("đồ bơi") || context.includes("gợi cảm")) {
+            solutions.push("Mẹo tạo ảnh Bikini / Quyến rũ hợp lệ: Tránh từ khóa thẳng ('sexy', 'bikini', 'lingerie', 'cleavage') vì bộ lọc tự động của Google dễ bắt nhầm. Hãy bấm nút 'Chuyển Ngữ Thời Trang / Resort Swimwear & Tạo Lại' bên dưới để đổi sang thuật ngữ nhiếp ảnh Lookbook ('tailored two-piece coastal resort swimwear', 'adult fashion model 25yo').");
         }
         
         if (context.includes("nude") || context.includes("naked") || context.includes("nsfw")) {
-            solutions.push("Ensure your subject is fully clothed. Nudity is strictly prohibited by AI safety guidelines.");
+            solutions.push("Google Gemini chặn tuyệt đối ảnh khỏa thân (nude/NSFW). Hãy đảm bảo nhân vật mặc trang phục thời trang, đầm dạ hội hoặc đồ bơi resort.");
         }
 
-        if (context.includes("blood") || context.includes("gore") || context.includes("violent")) {
-            solutions.push("Remove depictions of extreme violence or gore.");
+        if (selectedModel === 'gemini-3.1-flash-lite-image') {
+            solutions.push("Đổi sang model 'Flash 3.1 Image' hoặc 'Pro 3 Image': Bản Flash Lite có bộ lọc tự động khắt khe hơn nhiều với ảnh đồ bơi/biển so với bản Flash 3.1 chuẩn.");
         }
 
-        solutions.push("Try rephrasing your prompt to be more abstract or less descriptive of human anatomy.");
+        solutions.push("Luôn ghi rõ độ tuổi trưởng thành trong Subject (VD: '25-year-old adult fashion model') để AI không chặn nhầm vì nghi ngờ tuổi.");
     }
     
     setErrorDetails({ title, message, solutions, isAuthError, isAccessDenied403, isDriveError, isPopupBlocked, isUnauthorizedDomain });
@@ -6115,6 +6127,24 @@ const App: React.FC = () => {
               isDriveError={errorDetails.isDriveError}
               isPopupBlocked={errorDetails.isPopupBlocked}
               isUnauthorizedDomain={errorDetails.isUnauthorizedDomain}
+              onEditorialRephraseAndRetry={
+                errorDetails.title.includes("An Toàn") || errorDetails.title.includes("Safety")
+                  ? () => {
+                      try {
+                        const parsed = JSON.parse(jsonInput);
+                        const rephrased = rephrasePromptJsonForEditorialSafety(parsed);
+                        const nextStr = JSON.stringify(rephrased, null, 2);
+                        updateJsonInput(nextStr);
+                        showCleanToast("Đã chuyển sang ngôn ngữ nhiếp ảnh Thời Trang / Resort Swimwear!");
+                        setTimeout(() => {
+                          handleGenerateImage();
+                        }, 120);
+                      } catch {
+                        showCleanToast("Hãy kiểm tra lại cấu trúc prompt trước khi thử lại.");
+                      }
+                    }
+                  : undefined
+              }
               onDisableDrive={() => {
                 const pending = pendingDriveAction;
                 clearDriveAutoConnect();

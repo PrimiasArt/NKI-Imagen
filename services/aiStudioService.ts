@@ -15,7 +15,8 @@ import {
   compressBase64Image,
   prepareInlineData,
   callWithRetry,
-  trackRequest
+  trackRequest,
+  STUDIO_PERMISSIVE_SAFETY_SETTINGS
 } from './geminiService';
 
 export interface AiStudioGenerationOptions {
@@ -77,7 +78,7 @@ Output ONLY the final composite image.`;
       parts.push({ text: instructionsText });
 
       const client = getGeminiClient();
-      const config: any = {};
+      const config: any = { safetySettings: STUDIO_PERMISSIVE_SAFETY_SETTINGS };
       if (options.aspectRatio) {
         config.imageConfig = { aspectRatio: options.aspectRatio };
       }
@@ -165,7 +166,7 @@ Output ONLY the clean retouched image.`;
       parts.push({ text: instructionsText });
 
       const client = getGeminiClient();
-      const config: any = {};
+      const config: any = { safetySettings: STUDIO_PERMISSIVE_SAFETY_SETTINGS };
       if (options.aspectRatio) {
         config.imageConfig = { aspectRatio: options.aspectRatio };
       }
@@ -252,7 +253,8 @@ Output ONLY the newly expanded image.`;
 
       const client = getGeminiClient();
       const config: any = {
-        imageConfig: { aspectRatio: targetAspectRatio }
+        imageConfig: { aspectRatio: targetAspectRatio },
+        safetySettings: STUDIO_PERMISSIVE_SAFETY_SETTINGS
       };
 
       const response = await callWithRetry(() => client.models.generateContent({
@@ -333,7 +335,7 @@ Output ONLY the final composited image.`;
       parts.push({ text: instructionsText });
 
       const client = getGeminiClient();
-      const config: any = {};
+      const config: any = { safetySettings: STUDIO_PERMISSIVE_SAFETY_SETTINGS };
       if (options.aspectRatio) {
         config.imageConfig = { aspectRatio: options.aspectRatio };
       }
