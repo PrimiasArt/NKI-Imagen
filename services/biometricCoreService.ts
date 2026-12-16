@@ -23,6 +23,7 @@ import {
 } from './geminiService';
 import { getStudioModelConfig } from './modelConfigService';
 import { rateLimitTracker } from './rateLimitService';
+import { ensureCamouflagedOutput } from './antiAiCamouflageService';
 
 // ============================================================================
 // BIOMETRIC CORE v2.0 — ECO-TOKEN FORENSIC MULTI-VIEW ENGINE
@@ -1491,8 +1492,9 @@ export async function generateSyntheticBiometricAnchor(options: {
         for (const part of candidate.content.parts) {
           if (part.inlineData?.data) {
             const mime = part.inlineData.mimeType || 'image/png';
+            const cleanAnchorUrl = await ensureCamouflagedOutput(`data:${mime};base64,${part.inlineData.data}`);
             return {
-              imageDataUrl: `data:${mime};base64,${part.inlineData.data}`,
+              imageDataUrl: cleanAnchorUrl,
               angleTag: preset?.angleTag || 'three_quarter_left',
               framing: preset?.framing || (aspectRatio === '3:4' ? 'full_body' : 'close_up')
             };

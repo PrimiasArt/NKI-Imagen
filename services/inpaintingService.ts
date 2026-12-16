@@ -10,6 +10,7 @@
 
 import { getGeminiClient, prepareInlineData, callWithRetry, getStandardAspectRatio, STUDIO_PERMISSIVE_SAFETY_SETTINGS } from './geminiService';
 import { trackRequest } from './geminiService';
+import { ensureCamouflagedOutput } from './antiAiCamouflageService';
 
 export interface InpaintingOptions {
   originalImageBase64: string; // data:image/...;base64,... or raw base64
@@ -346,6 +347,8 @@ Output the single completed image with the localized modification cleanly integr
       console.warn('[Inpainting] Alpha composite failed, using raw generated:', cErr);
     }
   }
+
+  finalResult = await ensureCamouflagedOutput(finalResult);
 
   const executionTimeMs = Date.now() - startTime;
   return {

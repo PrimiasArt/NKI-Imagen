@@ -18,6 +18,7 @@ import {
   trackRequest,
   STUDIO_PERMISSIVE_SAFETY_SETTINGS
 } from './geminiService';
+import { ensureCamouflagedOutput } from './antiAiCamouflageService';
 
 export interface AiStudioGenerationOptions {
   model?: string;
@@ -98,8 +99,9 @@ Output ONLY the final composite image.`;
         for (const part of candidate.content.parts) {
           if (part.inlineData && part.inlineData.data) {
             const mime = part.inlineData.mimeType || 'image/png';
+            const cleanUrl = await ensureCamouflagedOutput(`data:${mime};base64,${part.inlineData.data}`);
             return {
-              resultImage: `data:${mime};base64,${part.inlineData.data}`,
+              resultImage: cleanUrl,
               modelUsed: model
             };
           }
@@ -186,8 +188,9 @@ Output ONLY the clean retouched image.`;
         for (const part of candidate.content.parts) {
           if (part.inlineData && part.inlineData.data) {
             const mime = part.inlineData.mimeType || 'image/png';
+            const cleanUrl = await ensureCamouflagedOutput(`data:${mime};base64,${part.inlineData.data}`);
             return {
-              resultImage: `data:${mime};base64,${part.inlineData.data}`,
+              resultImage: cleanUrl,
               modelUsed: model
             };
           }
@@ -272,8 +275,9 @@ Output ONLY the newly expanded image.`;
         for (const part of candidate.content.parts) {
           if (part.inlineData && part.inlineData.data) {
             const mime = part.inlineData.mimeType || 'image/png';
+            const cleanUrl = await ensureCamouflagedOutput(`data:${mime};base64,${part.inlineData.data}`);
             return {
-              resultImage: `data:${mime};base64,${part.inlineData.data}`,
+              resultImage: cleanUrl,
               modelUsed: model
             };
           }
@@ -355,8 +359,9 @@ Output ONLY the final composited image.`;
         for (const part of candidate.content.parts) {
           if (part.inlineData && part.inlineData.data) {
             const mime = part.inlineData.mimeType || 'image/png';
+            const cleanUrl = await ensureCamouflagedOutput(`data:${mime};base64,${part.inlineData.data}`);
             return {
-              resultImage: `data:${mime};base64,${part.inlineData.data}`,
+              resultImage: cleanUrl,
               modelUsed: model
             };
           }

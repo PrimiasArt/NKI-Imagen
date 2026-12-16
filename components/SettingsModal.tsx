@@ -1365,7 +1365,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </span>
                 </div>
                 <p className="text-xs text-white/50 leading-relaxed">
-                  Lựa chọn cấu hình phù hợp với mục đích xuất ảnh. Chế độ <strong className="text-emerald-400">Tối Thượng</strong> được thiết kế đặc trị để triệt hạ mã <code className="text-emerald-300">gemini3</code> trên Hive Detect từ 99.9% xuống dưới 5%:
+                  Tự động khép kín 100% đầu ra (Zero-Leakage): mọi ảnh vừa sinh ra, chuột phải lưu, tải ZIP hay đồng bộ Drive đều đã qua <strong className="text-emerald-400">Optical ISP v2</strong> — triệt tiêu heatmap vùng da trên <code className="text-emerald-300">imagedetector.com</code> (TruthScan) và Hive Detect mà giữ trọn độ sắc nét &amp; tông da 5500K:
                 </p>
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
@@ -1472,9 +1472,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 {/* Sub-pixel Elastic Phase Warp */}
                 <div className="flex items-center justify-between">
                   <div className="space-y-0.5 pr-4">
-                    <span className="text-xs font-semibold text-white/90">Vi Biến Dạng Đàn Hồi Sub-Pixel (Elastic Phase Warp)</span>
+                    <span className="text-xs font-semibold text-white/90">Lệch Pha Lưới VAE/ViT Bậc 3 (Catmull-Rom Optical Desync)</span>
                     <p className="text-[11px] text-white/40">
-                      Dịch chuyển toạ độ phi tuyến tính hình sin chu kỳ nguyên tố (43/23px) để bẻ gãy lưới VAE 8x8/16x16 và dập tắt tính đồng pha của SynthID.
+                      Nội suy Catmull-Rom Bicubic 1 lượt kết hợp vi co khung (~0.45%), vi xoay trục cảm biến (~0.07°) và sóng vô tỉ (53/29/13.7px) xóa lưới patch 8x8 &amp; 16x16 của ViT mà giữ nét 100%.
                     </p>
                   </div>
                   <label className="relative inline-flex items-center cursor-pointer flex-none">
@@ -1535,9 +1535,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 {/* Dermis Micro-Texture Pore Synthesis */}
                 <div className="flex items-center justify-between">
                   <div className="space-y-0.5 pr-4">
-                    <span className="text-xs font-semibold text-white/90">Cấy Vi Lỗ Chân Lông Biểu Bì (Dermis Micro-Pore Synthesis)</span>
+                    <span className="text-xs font-semibold text-white/90">Vi Mao Mạch Dưới Da &amp; CMOS Highlight Knee (5500K Locked)</span>
                     <p className="text-[11px] text-white/40">
-                      Tự động dò tìm vùng da người và cấy vi cấu trúc tế bào sinh học, xóa sạch chỉ số "da sáp búp bê" đặc thù của Imagen/Midjourney.
+                      Đặc trị vùng Heatmap đỏ gò má/sống mũi/trán trên TruthScan bằng vi sắc độ mao mạch trung bình bằng 0 (6.5px) và nén đỉnh sáng CMOS chuẩn trắng hồng 5500K, không ám vàng.
                     </p>
                   </div>
                   <label className="relative inline-flex items-center cursor-pointer flex-none">

@@ -27,7 +27,7 @@ import {
   UpscaleDenoiseLevel,
   UpscaleColorScience
 } from "./imageUpscaleService";
-import { applyAntiAiCamouflage } from "./antiAiCamouflageService";
+import { applyAntiAiCamouflage, ensureCamouflagedOutput, loadAntiAiSettings } from "./antiAiCamouflageService";
 import { getStudioModelConfig } from "./modelConfigService";
 
 // Dynamic Google Gemini API Key Management for Standalone Execution
@@ -1451,6 +1451,9 @@ export const generateImageFromJson = async (
                  }
                }
 
+               // Zero-Leakage Optical ISP v2: Automatically camouflage final output before returning to UI/Gallery
+               finalDataUrl = await ensureCamouflagedOutput(finalDataUrl);
+
                generatedImages.push(finalDataUrl);
                imageGenerated = true;
                try {
@@ -1625,7 +1628,8 @@ export const composeImageFromPrompt = async (
           for (const part of response.candidates[0].content.parts) {
             if (part.inlineData && part.inlineData.data) {
               const mime = part.inlineData.mimeType || 'image/png';
-              generatedImages.push(`data:${mime};base64,${part.inlineData.data}`);
+              const camouflagedComposeUrl = await ensureCamouflagedOutput(`data:${mime};base64,${part.inlineData.data}`);
+              generatedImages.push(camouflagedComposeUrl);
               imageGenerated = true;
               break;
             }
@@ -1891,7 +1895,7 @@ export const upscaleImage = async (
     let characterAProfile: BiometricProfile | undefined = undefined;
     let characterBProfile: BiometricProfile | undefined = undefined;
     let antiAiCamouflage = true;
-    let cameraPreset: CameraPresetType = 'SONY_A7IV';
+    let cameraPreset: CameraPresetType = loadAntiAiSettings().cameraPreset || 'SONY_A7IV';
     let filmGrainPct = 2.2;
     let colorScience: UpscaleColorScience = 'porcelain_rose';
     let lightingEnhance = true;

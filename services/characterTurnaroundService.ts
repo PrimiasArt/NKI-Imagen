@@ -7,6 +7,7 @@
 
 import { GoogleGenAI } from '@google/genai';
 import { getGeminiClient, callWithRetry, trackRequest, prepareInlineData } from './geminiService';
+import { ensureCamouflagedOutput } from './antiAiCamouflageService';
 
 export interface TurnaroundAngle {
   id: string;
@@ -274,6 +275,8 @@ export async function performCharacterTurnaround(options: TurnaroundExecutionOpt
   if (!rawGeneratedImage) {
     throw new Error("Không thể tạo bộ xoay nhân vật. Vui lòng kiểm tra lại ảnh nhân vật hoặc thử lại.");
   }
+
+  rawGeneratedImage = await ensureCamouflagedOutput(rawGeneratedImage);
 
   const durationMs = Date.now() - startTime;
 

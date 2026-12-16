@@ -7,6 +7,7 @@
 
 import { GoogleGenAI } from '@google/genai';
 import { getGeminiClient, callWithRetry, trackRequest, prepareInlineData, STUDIO_PERMISSIVE_SAFETY_SETTINGS } from './geminiService';
+import { ensureCamouflagedOutput } from './antiAiCamouflageService';
 
 export type GarmentCategory = 'upper_body' | 'lower_body' | 'dresses' | 'outerwear' | 'auto';
 export type FitStyle = 'regular' | 'oversized' | 'slim_fit';
@@ -251,6 +252,8 @@ export async function performVirtualTryOn(options: VirtualTryOnExecutionOptions)
   if (!rawGeneratedImage) {
     throw new Error("Không thể tạo ảnh Virtual Try-On. Vui lòng kiểm tra lại ảnh người mẫu và ảnh trang phục hoặc thử lại sau vài giây.");
   }
+
+  rawGeneratedImage = await ensureCamouflagedOutput(rawGeneratedImage);
 
   const durationMs = Date.now() - startTime;
 

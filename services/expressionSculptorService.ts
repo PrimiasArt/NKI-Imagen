@@ -1,5 +1,6 @@
 import { getGeminiClient, compressBase64Image, prepareInlineData, callWithRetry, trackRequest } from './geminiService';
 import { getStudioModelConfig } from './modelConfigService';
+import { ensureCamouflagedOutput } from './antiAiCamouflageService';
 
 export type GazeDirection =
   | 'center_direct'
@@ -322,8 +323,9 @@ CRITICAL IDENTITY FIDELITY RULES:
         for (const part of candidate.content.parts) {
           if (part.inlineData && part.inlineData.data) {
             const mime = part.inlineData.mimeType || 'image/png';
+            const cleanUrl = await ensureCamouflagedOutput(`data:${mime};base64,${part.inlineData.data}`);
             return {
-              resultImage: `data:${mime};base64,${part.inlineData.data}`
+              resultImage: cleanUrl
             };
           }
         }

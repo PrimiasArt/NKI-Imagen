@@ -1,7 +1,7 @@
 # HLC IMAGEN v4.3 / NKI STUDIO — CORE PROJECT ARCHITECTURE & OVERVIEW
 > **SINGLE SOURCE OF TRUTH (SSOT) FOR DEVELOPERS & AI ASSISTANTS**  
 > *Đọc tệp này trước khi phân tích hoặc triển khai bất kỳ tính năng nào. Không cần quét toàn bộ codebase.*  
-> *Phiên bản: 4.3.0 | Môi trường: 100% Client-Side Web Application + PWA Offline Support*
+> *Phiên bản: 4.8.0 | Môi trường: 100% Client-Side Web Application + PWA Offline Support*
 
 ---
 
@@ -51,8 +51,8 @@ f:\Project\NKI v4.3/
    - `modelConfigService.ts`: Quản lý cấu hình danh sách model Gemini & Imagen.
    - `generationQueueService.ts` / `pipelineQueueService.ts`: Hàng đợi tạo ảnh tuần tự hoặc song song kèm cơ chế retry.
    - `rateLimitService.ts`: Đo đạc RPM, TPM, tính toán thời gian hạ nhiệt "Synaptic Cooling".
-2. **Khử Dấu AI & Thấu Kính (Anti-AI Camouflage)**:
-   - `antiAiCamouflageService.ts`: **Lõi Ultra-Fidelity Pro Stealth Engine**. Phá vỡ SynthID bằng Elastic Sub-Pixel Warp, tán sắc quang học Bilinear, nhiễu Poisson cảm biến máy ảnh thực (Sony A7 IV, Leica M11), cấy vi lỗ chân lông da và nhúng EXIF phần cứng.
+2. **Khử Dấu AI & Thấu Kính (Anti-AI Camouflage — Optical ISP v2 + Zero-Leakage)**:
+   - `antiAiCamouflageService.ts`: **Lõi Optical ISP v2 & Zero-Leakage Pipeline**. Tự động khử dấu ngay tại đầu ra mọi luồng sinh/biên tập ảnh (`ensureCamouflagedOutput` kèm `O(1)` Idempotency Guard + `ImageUniqueID` parity chống nén lặp). Hợp nhất nội suy bậc 3 Catmull-Rom Bicubic lệch pha lưới VAE/ViT (`8x8`/`16x16`), nén đỉnh sáng CMOS Highlight Knee khóa cứng 5500K, vi mao mạch dưới da trung bình bằng 0 (`6.5px`), hạt cảm biến Bayer CFA tương quan không gian (`2.4px`), bù nét bảo vệ vùng phẳng và nhúng EXIF phần cứng (Bypass `imagedetector.com` TruthScan, Hive Detect & SynthID).
 3. **Photo Studio & Photoshop Engine**:
    - `photoshopCurvesService.ts`: Lõi tính toán đường cong Spline 4 kênh (RGB, Red, Green, Blue) & Histogram Levels.
    - `photoshopHslService.ts`: Lõi điều chỉnh màu chọn lọc 8 dải màu (Red, Orange, Yellow, Green, Aqua, Blue, Purple, Magenta).
@@ -175,14 +175,13 @@ Xử lý ảnh trực tiếp trên Canvas đa lớp (`PhotoStudioWorkspace.tsx`)
 5. **Frequency Separation (Mịn da tách tần)**: Tách ảnh thành 2 lớp: High-Frequency (vân da, lỗ chân lông, độ sắc) và Low-Frequency (sắc tố màu, vùng tối sáng) để tẩy mụn mà không làm mất chất da.
 6. **Instruction Guide System**: Hệ thống tài liệu 2 chế độ: Tab Hướng Dẫn cố định + Thẻ nổi Draggable Glass card bấm phím F1.
 
-### Pipeline 4: Anti-AI Camouflage Pro Stealth Engine (Bypass Hive Detect)
-**Cơ chế đánh sập nhận diện AI từ 99.9% xuống < 15% (gemini3 = 0%):**
-1. **Elastic Sub-Pixel Warp**: Dịch toạ độ phi tuyến tính hình sin chu kỳ nguyên tố 43/23px với biên độ $< 0.28\text{px}$. Giữ ảnh sắc nét 100% nhưng làm mất đồng pha của bộ giải mã VAE và thủy ấn SynthID.
-2. **Radial Chromatic Aberration**: Tán sắc thấu kính quang học sử dụng nội suy Song Tuyến (True Bilinear Interpolation), dịch nhẹ Kênh Đỏ $+0.25\text{px}$ ra biên và Kênh Lam $-0.25\text{px}$ vào tâm. Không bị răng cưa hay mờ viền.
-3. **Sub-Perceptual Sensor Photon Noise**: Mô phỏng cảm biến vật lý RGGB (Bayer CFA) với tỷ lệ nhiễu quang phổ Blue > Red > Green, độ lệch chuẩn chỉ $\approx 0.56$ đơn vị RGB (chuẩn Sony A7 IV / Leica M11 ở ISO 100), hoàn toàn sạch mịn đối với mắt người.
-4. **Silky Dermis Texture**: Cấy vi cấu trúc biểu bì siêu mịn ($\le 0.6$ RGB) trên vùng da, xóa bỏ đặc trưng "da sáp búp bê" của AI.
-5. **Micro-Clarity Sharpness Compensation**: Tăng cường $+10\%$ chi tiết vi biên (High-Pass Unsharp Mask) giúp lông mi, kẽ tóc, trang phục sắc nét hơn ảnh gốc.
-6. **Xuất ảnh Studio Extra Fine 98%**: Nén JPEG 98% kèm siêu dữ liệu EXIF máy ảnh chuyên nghiệp (Make, Model, Lens, ISO, F-Number, Shutter Speed, Firmware).
+### Pipeline 4: Anti-AI Camouflage Optical ISP v2 & Zero-Leakage Pipeline (Bypass TruthScan `imagedetector.com` & Hive Detect)
+**Cơ chế khép kín 100% đầu ra và đánh sập cả mạng ViT Grad-CAM (TruthScan) lẫn CNN/DCT (Hive Detect) mà giữ trọn độ sắc nét & tông da 5500K:**
+1. **Zero-Leakage & Idempotency Guard**: Tự động gọi `ensureCamouflagedOutput` ngay tại đầu ra của toàn bộ 12 dịch vụ sinh/chỉnh ảnh (`geminiService`, `biometricCoreService`, `aiStudioService`, `inpaintingService`, `virtualTryOnService`, `characterTurnaroundService`, `biometricMorphService`, v.v.) và các kênh lưu trữ (`Gallery`, `CharacterVaultModal`, `ZIP`, `Local Disk`, `Google Drive`). Nhờ bộ nhớ chữ ký `O(1)` và `ImageUniqueID` XOR parity, ảnh không bao giờ bị nén JPEG lặp 2 lần (nếu người dùng đổi dòng máy ảnh khi tải về, chỉ thay header EXIF trong `< 2ms`).
+2. **Single-Pass Catmull-Rom Bicubic Optical Desync**: Hợp nhất vi co khung (`~0.45%`), vi xoay trục cảm biến (`~0.07°`), cong trường thấu kính, 3 sóng đàn hồi vô tỉ (`53/29/13.7px`) và tán sắc `Radial Lateral CA` trong duy nhất 1 lượt nội suy bậc 3 Catmull-Rom (`4x4` tap) — phá sạch lưới patch `8x8` & `16x16` mà sắc nét hơn nội suy song tuyến kép.
+3. **5500K-Locked Skin CMOS Highlight Knee & Zero-Mean Sub-Dermal Micro-Chroma**: Đặc trị vùng Heatmap đỏ trên gò má, sống mũi, trán và xương quai xanh của TruthScan bằng nén đỉnh sáng CMOS thuần Luminance (không đổi sắc độ, tuyệt đối không ám vàng) kết hợp vi biến thiên mao mạch dưới da trung bình bằng `0.000` ở dải tương quan `6.5px`.
+4. **Demosaiced Bayer CFA Correlated Photon Grain (`2.4px` FWHM)**: Mô phỏng tương quan không gian hậu nội suy RGGB (`1/f^β`) kèm `TPDF Sub-LSB Dither`, sống sót qua lượng tử hóa DCT `8x8` (JPEG `0.96`) mà mắt thường nhìn ở `100% zoom` vẫn thấy da mịn màng, tự nhiên.
+5. **Edge-Protected Optical Acutance & Hardware EXIF**: Chỉ bù nét vi biên (`+22%`) trên chi tiết thật (mắt, lông mi, tóc, vải), giữ `0%` hạt nhiễu ở nền phẳng, đồng bộ đuôi `.jpg` chuẩn MIME và nhúng đầy đủ EXIF phần cứng (`Sony A7 IV`, `Leica M11`, `Canon R5`, `Fujifilm X-T4`, `iPhone 15 Pro Max`).
 
 ---
 

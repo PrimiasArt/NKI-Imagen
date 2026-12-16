@@ -6,6 +6,7 @@
 
 import { GoogleGenAI } from '@google/genai';
 import { getGeminiClient, callWithRetry, trackRequest, prepareInlineData } from './geminiService';
+import { ensureCamouflagedOutput } from './antiAiCamouflageService';
 
 export type FacialEmotionType = 
   | 'radiant_joy'
@@ -214,6 +215,8 @@ export async function performBiometricMorph(options: BiometricMorphOptions): Pro
   if (!rawGeneratedImage) {
     throw new Error("Không thể chuyển đổi độ tuổi/cảm xúc. Vui lòng kiểm tra lại ảnh gốc hoặc thử lại.");
   }
+
+  rawGeneratedImage = await ensureCamouflagedOutput(rawGeneratedImage);
 
   const durationMs = Date.now() - startTime;
 

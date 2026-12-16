@@ -132,6 +132,8 @@ import { syncFullCloudVault, pushVaultToCloud, pullVaultFromCloud } from './serv
 import { 
   loadAntiAiSettings, 
   applyAntiAiCamouflage, 
+  ensureCamouflagedOutput,
+  alignFileNameWithImageMime,
   sanitizePromptAntiAi, 
   sanitizePromptJsonAntiAi 
 } from './services/antiAiCamouflageService';
@@ -4155,9 +4157,10 @@ const App: React.FC = () => {
   };
 
   const addToGallery = async (src: string, type: GalleryItem['type'], description?: string, metadata?: GenerationMetadata) => {
+    const safeSrc = await ensureCamouflagedOutput(src);
     const newItem: GalleryItem = { 
         id: crypto.randomUUID(), 
-        src, 
+        src: safeSrc, 
         type, 
         createdAt: Date.now(),
         description: description,
@@ -4178,8 +4181,11 @@ const App: React.FC = () => {
     // 3. Auto-save to Local PC Folder if configured
     if (storageSettings.autoSaveToLocalDisk && localDirHandle) {
       try {
-        const { blob } = await fetchImageAsBlob(src);
-        const fileName = getFormattedFileName(description, storageSettings);
+        const { blob, mimeType } = await fetchImageAsBlob(safeSrc);
+        const fileName = alignFileNameWithImageMime(
+          getFormattedFileName(description, storageSettings),
+          mimeType || safeSrc
+        );
         await writeBlobToLocalDirectory(localDirHandle, fileName, blob);
       } catch (localErr) {
         console.warn("[Local Disk] Auto-save error:", localErr);
@@ -4189,7 +4195,7 @@ const App: React.FC = () => {
     // 4. Auto-sync to Google Drive if configured & connected
     if (storageSettings.autoSyncToDrive && (googleUser || getAccessToken())) {
       try {
-        handleSaveToGoogleDrive(src, description || 'synth-artifact', newItem.id);
+        handleSaveToGoogleDrive(safeSrc, description || 'synth-artifact', newItem.id);
       } catch (driveErr) {
         console.warn("[Google Drive] Auto-sync error:", driveErr);
       }
@@ -4950,8 +4956,8 @@ const App: React.FC = () => {
 
     const baseName = getFormattedFileName(promptSnippet);
     const finalName = shouldCamouflage 
-      ? baseName.replace(/\.png$/i, '_real_cam.jpg') 
-      : baseName;
+      ? baseName.replace(/\.(png|jpe?g|webp)$/i, '_real_cam.jpg') 
+      : alignFileNameWithImageMime(baseName, downloadUrl);
 
     const link = document.createElement('a');
     link.href = downloadUrl;
@@ -4964,8 +4970,8 @@ const App: React.FC = () => {
     if (googleUser || token) {
       const item = galleryItems.find(i => i.src === src);
       const trackingId = item?.id || src;
-      // Triggers background sync to Google Drive
-      handleSaveToGoogleDrive(src, promptSnippet, trackingId);
+      // Triggers background sync to Google Drive with camouflaged output
+      handleSaveToGoogleDrive(downloadUrl, promptSnippet, trackingId);
     }
   };
 
@@ -5418,9 +5424,11 @@ const App: React.FC = () => {
           continue;
         }
 
-        // Fetch image as blob & mimeType
-        const { blob, mimeType } = await fetchImageAsBlob(item.src);
-        const fileName = getFormattedFileName(item.description) || `sync-art-${Date.now()}.png`;
+        // Ensure Anti-AI camouflage before syncing to Google Drive
+        const safeItemSrc = await ensureCamouflagedOutput(item.src);
+        const { blob, mimeType } = await fetchImageAsBlob(safeItemSrc);
+        const rawSyncName = getFormattedFileName(item.description) || `sync-art-${Date.now()}.png`;
+        const fileName = alignFileNameWithImageMime(rawSyncName, mimeType || safeItemSrc);
 
         // Upload directly to collection folder with exponential backoff
         const driveFile = await executeWithExponentialBackoff(
@@ -5486,11 +5494,11 @@ const App: React.FC = () => {
         setGoogleUser(loginResult.user);
       }
 
-      // Step 2: Extract formatted file name
-      const fileName = getFormattedFileName(description) || `synth-reality-${Date.now()}.png`;
-
-      // Step 3: Fetch image as blob & mimeType
-      const { blob, mimeType } = await fetchImageAsBlob(src);
+      // Step 2 & 3: Ensure Anti-AI camouflage, extract formatted file name & blob
+      const safeDriveSrc = await ensureCamouflagedOutput(src);
+      const { blob, mimeType } = await fetchImageAsBlob(safeDriveSrc);
+      const rawDriveName = getFormattedFileName(description) || `synth-reality-${Date.now()}.png`;
+      const fileName = alignFileNameWithImageMime(rawDriveName, mimeType || safeDriveSrc);
 
       // Step 4 & 5: Upload directly to the target folder in Google Drive with Exponential Backoff
       const rootFolderName = storageSettings.driveFolderName || "NK Imagen Storage";
@@ -5701,10 +5709,13 @@ const App: React.FC = () => {
     const itemsToDownload = galleryItems.filter(item => gallerySelection.has(item.id));
     for (let i = 0; i < itemsToDownload.length; i++) {
         const item = itemsToDownload[i];
+        const safeSrc = await ensureCamouflagedOutput(item.src);
         const a = document.createElement('a');
-        a.href = item.src;
-        a.download = getFormattedFileName(item.description);
+        a.href = safeSrc;
+        a.download = alignFileNameWithImageMime(getFormattedFileName(item.description), safeSrc);
+        document.body.appendChild(a);
         a.click();
+        document.body.removeChild(a);
         await new Promise(r => setTimeout(r, 250));
     }
   };
@@ -5719,19 +5730,20 @@ const App: React.FC = () => {
 
       for (let i = 0; i < itemsToExport.length; i++) {
         const item = itemsToExport[i];
+        const exportSrc = await ensureCamouflagedOutput(item.src);
         
         // Get the base name using existing formatted name logic
         const defaultName = getFormattedFileName(item.description || item.id);
-        const nameWithoutExt = defaultName.endsWith('.png') ? defaultName.slice(0, -4) : defaultName;
+        const nameWithoutExt = defaultName.replace(/\.(png|jpe?g|webp)$/i, '');
 
         // Determine file extension and process image source
         let extension = 'png';
         let imageContent: any = null;
         let isBase64 = false;
 
-        if (item.src.startsWith('data:')) {
+        if (exportSrc.startsWith('data:')) {
           isBase64 = true;
-          const match = item.src.match(/^data:(image\/[a-zA-Z+]+);base64,/);
+          const match = exportSrc.match(/^data:(image\/[a-zA-Z+]+);base64,/);
           if (match) {
             const mime = match[1];
             if (mime === 'image/jpeg' || mime === 'image/jpg') {
@@ -5742,11 +5754,11 @@ const App: React.FC = () => {
               extension = 'gif';
             }
           }
-          imageContent = item.src.split(',')[1];
+          imageContent = exportSrc.split(',')[1];
         } else {
           // It's a remote URL (e.g., Google Drive proxy or external link)
           try {
-            const response = await fetch(item.src);
+            const response = await fetch(exportSrc);
             const blob = await response.blob();
             const mime = blob.type;
             if (mime === 'image/jpeg' || mime === 'image/jpg') {
@@ -5760,7 +5772,7 @@ const App: React.FC = () => {
             }
             imageContent = blob;
           } catch (fetchErr) {
-            console.error(`Failed to fetch remote image for ZIP from ${item.src}:`, fetchErr);
+            console.error(`Failed to fetch remote image for ZIP from ${exportSrc}:`, fetchErr);
           }
         }
 

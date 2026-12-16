@@ -15,6 +15,7 @@ import {
   callWithRetry,
   trackRequest
 } from './geminiService';
+import { ensureCamouflagedOutput } from './antiAiCamouflageService';
 
 export type LightModifier = 'octabox' | 'hard_reflector' | 'snoot' | 'venetian_blinds' | 'ring_light';
 
@@ -567,8 +568,9 @@ Output ONLY the final master studio photograph.`;
         for (const part of candidate.content.parts) {
           if (part.inlineData && part.inlineData.data) {
             const mime = part.inlineData.mimeType || 'image/png';
+            const cleanUrl = await ensureCamouflagedOutput(`data:${mime};base64,${part.inlineData.data}`);
             return {
-              resultImage: `data:${mime};base64,${part.inlineData.data}`,
+              resultImage: cleanUrl,
               modelUsed: m
             };
           }

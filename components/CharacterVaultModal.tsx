@@ -33,6 +33,7 @@ import {
   getVaultLastSyncedAt
 } from '../services/vaultSyncService';
 import { getAccessToken } from '../services/googleService';
+import { ensureCamouflagedOutput, alignFileNameWithImageMime } from '../services/antiAiCamouflageService';
 
 interface CharacterVaultModalProps {
   isOpen: boolean;
@@ -265,6 +266,17 @@ export const CharacterVaultModal: React.FC<CharacterVaultModalProps> = ({
     } finally {
       setIsGeneratingAnchor(false);
     }
+  };
+
+  const handleDownloadAngleCandidate = async (dataUrl: string, rawFileName: string) => {
+    const cleanUrl = await ensureCamouflagedOutput(dataUrl);
+    const finalName = alignFileNameWithImageMime(rawFileName, cleanUrl);
+    const link = document.createElement('a');
+    link.href = cleanUrl;
+    link.download = finalName;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
   };
 
   const handlePinCandidateToAlbum = (candId: string) => {
@@ -1356,14 +1368,14 @@ export const CharacterVaultModal: React.FC<CharacterVaultModalProps> = ({
                                   >
                                     {cand.pinnedToAlbum ? '✓ Đã Ghim Vào Album' : 'Ghim Làm Neo Chuẩn'}
                                   </button>
-                                  <a
-                                    href={cand.dataUrl}
-                                    download={`${selectedPersona.name}_${cand.angleTag}.png`}
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDownloadAngleCandidate(cand.dataUrl, `${selectedPersona.name}_${cand.angleTag}.png`)}
                                     className="px-2.5 py-1.5 rounded-md bg-[#1C1C22] hover:bg-[#25252D] border border-white/10 text-[11px] text-zinc-300"
-                                    title="Tải ảnh này về máy"
+                                    title="Tải ảnh đã khử dấu AI về máy"
                                   >
                                     ↓
-                                  </a>
+                                  </button>
                                 </div>
                               </div>
                             </div>

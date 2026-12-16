@@ -25,6 +25,7 @@ import {
 import { getCachedImageModels, ImageModelOption } from '../../services/geminiService';
 import { 
   applyAntiAiCamouflage, 
+  ensureCamouflagedOutput,
   loadAntiAiSettings, 
   saveAntiAiSettings, 
   CAMERA_PROFILES, 
@@ -1446,7 +1447,8 @@ export const PhotoStudioWorkspace: React.FC<PhotoStudioWorkspaceProps> = ({
     const mainCanvas = mainCanvasRef.current;
     if (!mainCanvas) return;
 
-    const dataUrl = mainCanvas.toDataURL('image/png');
+    const rawCanvasUrl = mainCanvas.toDataURL('image/png');
+    const dataUrl = await ensureCamouflagedOutput(rawCanvasUrl);
     const newItem: GalleryItem = {
       id: `studio_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
       src: dataUrl,
@@ -1490,12 +1492,13 @@ export const PhotoStudioWorkspace: React.FC<PhotoStudioWorkspaceProps> = ({
 
     setIsExporting(true);
     try {
-      let finalDataUrl = mainCanvas.toDataURL(format === 'png' ? 'image/png' : 'image/jpeg', 0.95);
-
       const isAntiAi = format === 'anti_ai' || (antiAiActive && format !== 'png');
+      // Xuất PNG không nén làm đầu vào cho Optical ISP v2 để tránh nén JPEG kép 2 lần
+      let finalDataUrl = mainCanvas.toDataURL(format === 'png' || isAntiAi ? 'image/png' : 'image/jpeg', 0.96);
+
       if (isAntiAi) {
         const settings = loadAntiAiSettings();
-        const camoResult = await applyAntiAiCamouflage(finalDataUrl, settings);
+        const camoResult = await applyAntiAiCamouflage(finalDataUrl, settings, { forcePixelReprocess: true });
         if (camoResult.applied) {
           finalDataUrl = camoResult.camouflagedDataUrl || camoResult.dataUrl;
         }
@@ -1512,7 +1515,7 @@ export const PhotoStudioWorkspace: React.FC<PhotoStudioWorkspaceProps> = ({
       document.body.removeChild(a);
 
       if (isAntiAi) {
-        const lvl = antiAiSettings.stealthLevel === 'ultra_stealth' ? 'Tối Thượng (Bypass Hive Detect)' : 'Cao Cấp';
+        const lvl = antiAiSettings.stealthLevel === 'ultra_stealth' ? 'Tối Thượng ISP v2 (Bypass TruthScan & Hive)' : 'Cao Cấp';
         showToast(`Đã xuất ảnh Khử Dấu AI ${lvl} thành công!`);
       } else {
         showToast('Đã tải ảnh về máy thành công!');

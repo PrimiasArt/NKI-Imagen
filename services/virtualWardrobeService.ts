@@ -1,5 +1,6 @@
 import { getGeminiClient, compressBase64Image, prepareInlineData, callWithRetry, trackRequest, STUDIO_PERMISSIVE_SAFETY_SETTINGS } from './geminiService';
 import { getStudioModelConfig } from './modelConfigService';
+import { ensureCamouflagedOutput } from './antiAiCamouflageService';
 
 export type WardrobeCategory = 'haute_couture' | 'cyberpunk' | 'traditional' | 'streetwear' | 'tactical';
 
@@ -143,8 +144,9 @@ Output ONLY the final photorealistic image with the new outfit.`;
         for (const part of candidate.content.parts) {
           if (part.inlineData && part.inlineData.data) {
             const mime = part.inlineData.mimeType || 'image/png';
+            const cleanUrl = await ensureCamouflagedOutput(`data:${mime};base64,${part.inlineData.data}`);
             return {
-              resultImage: `data:${mime};base64,${part.inlineData.data}`
+              resultImage: cleanUrl
             };
           }
         }
